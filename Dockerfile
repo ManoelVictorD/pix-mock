@@ -17,6 +17,12 @@ RUN npm run build && npm prune --omit=dev
 FROM node:20-bookworm-slim AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
+# Atualiza os pacotes Debian (a imagem base traz versões com CVEs corrigidas
+# no bookworm-security) e remove o npm/npx do runtime: o npm embarcado na
+# imagem base traz dependências com HIGH/CRITICAL (tar, cross-spawn,
+# pacote, sigstore...) e não é necessário em runtime — o app roda só com `node`.
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/* \
+  && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 RUN groupadd -r pixmock && useradd -r -g pixmock pixmock \
   && mkdir -p /app/data && chown pixmock:pixmock /app/data
 COPY package.json package-lock.json ./
