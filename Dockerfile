@@ -1,12 +1,18 @@
 # syntax=docker/dockerfile:1
-# Multi-stage: build com TypeScript, runtime mínimo, usuário não-root.
+# Multi-stage: build com TypeScript + compilação nativa do better-sqlite3,
+# runtime mínimo, usuário não-root.
+# better-sqlite3 não tem prebuilt para todo alvo: o build stage instala as
+# ferramentas de compilação (python3/make/g++) e compila o módulo nativo;
+# o runtime só copia o node_modules já compilado e podado (sem dev deps).
 FROM node:20-bookworm-slim AS build
 WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ \
+  && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY tsconfig.json ./
 COPY src ./src
-RUN npm run build
+RUN npm run build && npm prune --omit=dev
 
 FROM node:20-bookworm-slim AS runtime
 ENV NODE_ENV=production
@@ -14,7 +20,7 @@ WORKDIR /app
 RUN groupadd -r pixmock && useradd -r -g pixmock pixmock \
   && mkdir -p /app/data && chown pixmock:pixmock /app/data
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev && npm cache clean --force
+COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 USER pixmock
 EXPOSE 3000
