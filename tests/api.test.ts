@@ -374,7 +374,7 @@ describe("webhook ponta a ponta via API", () => {
 });
 
 describe("rate limit", () => {
-  it("POST /v1/charges além de 2/min com a mesma chave -> 429", async () => {
+  it("POST /v1/charges além de 2/min com a mesma chave -> 429 com Retry-After", async () => {
     await built.app.close();
     built = makeTestApp(
       { PIX_MOCK_RATE_LIMIT_MAX: "2", PIX_MOCK_RATE_LIMIT_WINDOW_MS: "60000" },
@@ -382,6 +382,44 @@ describe("rate limit", () => {
     );
     expect((await createCharge({ amount_cents: 100 })).statusCode).toBe(201);
     expect((await createCharge({ amount_cents: 100 })).statusCode).toBe(201);
-    expect((await createCharge({ amount_cents: 100 })).statusCode).toBe(429);
+    const limited = await createCharge({ amount_cents: 100 });
+    expect(limited.statusCode).toBe(429);
+    expect(Number(limited.headers["retry-after"])).toBeGreaterThan(0);
+    expect(limited.json().error).toBe("rate_limited");
+  });
+});
+
+describe("camadas adicionais de segurança", () => {
+  it("respostas carregam security headers (CSP restritiva)", async () => {
+    const res = await built.app.inject({ method: "GET", url: "/health" });
+    expect(res.headers["x-content-type-options"]).toBe("nosniff");
+    expect(res.headers["x-frame-options"]).toBe("DENY");
+    expect(res.headers["strict-transport-security"]).toBeTruthy();
+    expect(res.headers["referrer-policy"]).toBe("no-referrer");
+    const csp = String(res.headers["content-security-policy"] ?? "");
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("object-src 'none'");
+  });
+
+  it("simulate-pay com valor acima do máximo -> 400", async () => {
+    const charge = await createCharge({ amount_cents: 100 });
+    const id = (charge.json() as { id: string }).id;
+    const res = await built.app.inject({
+      method: "POST",
+      url: `/v1/charges/${id}/simulate-pay`,
+      headers: authHeaders(),
+      payload: { amount_cents: 100_000_000_000 },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it("charge id com mais de 64 caracteres -> 400", async () => {
+    const res = await built.app.inject({
+      method: "GET",
+      url: `/v1/charges/${"P".repeat(65)}`,
+      headers: authHeaders(),
+    });
+    expect(res.statusCode).toBe(400);
   });
 });

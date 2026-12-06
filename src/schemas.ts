@@ -51,11 +51,11 @@ export const ChargeSchema = z.object({
 });
 
 export const SimulatePaySchema = z.object({
-  amount_cents: z.int().positive("amount_cents deve ser maior que zero").optional(),
+  amount_cents: z.int().positive("amount_cents deve ser maior que zero").max(99_999_999_999, "amount_cents excede o máximo permitido").optional(),
 });
 
 export const SimulateRefundSchema = z.object({
-  amount_cents: z.int().positive("amount_cents deve ser maior que zero").optional(),
+  amount_cents: z.int().positive("amount_cents deve ser maior que zero").max(99_999_999_999, "amount_cents excede o máximo permitido").optional(),
   reason: z.string().trim().max(200, "reason com no máximo 200 caracteres").optional(),
 });
 

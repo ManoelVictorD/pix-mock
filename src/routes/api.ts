@@ -58,7 +58,7 @@ function toChargeResponse(charge: ChargeRow, baseUrl: string) {
 }
 
 const ChargeIdParams = z.object({
-  id: z.string().min(1).describe("txid da cobrança"),
+  id: z.string().min(1).max(64).describe("txid da cobrança"),
 });
 
 const WebhookIdParams = z.object({

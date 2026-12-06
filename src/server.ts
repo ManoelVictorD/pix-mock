@@ -13,6 +13,8 @@ import { fileURLToPath } from "node:url";
 import { loadConfig, type AppConfig } from "./config.js";
 import { PixMockDb } from "./db.js";
 import { ApiError } from "./errors.js";
+import { RateLimiter } from "./rateLimit.js";
+import { registerSecurityHeaders } from "./securityHeaders.js";
 import { apiRoutes, createContext } from "./routes/api.js";
 import { WebhookDispatcher } from "./services/dispatcher.js";
 
@@ -34,21 +36,6 @@ export interface BuiltApp {
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-/** Rate limit simples em memória (janela fixa por chave de API). */
-function createRateLimiter(max: number, windowMs: number) {
-  const hits = new Map<string, { count: number; windowStart: number }>();
-  return (key: string): boolean => {
-    const now = Date.now();
-    const entry = hits.get(key);
-    if (!entry || now - entry.windowStart >= windowMs) {
-      hits.set(key, { count: 1, windowStart: now });
-      return true;
-    }
-    entry.count += 1;
-    return entry.count <= max;
-  };
-}
-
 export function buildApp(options: BuildAppOptions = {}): BuiltApp {
   const config = options.config ?? loadConfig();
   const db = new PixMockDb(options.inMemoryDb ? ":memory:" : config.dbPath);
@@ -60,9 +47,12 @@ export function buildApp(options: BuildAppOptions = {}): BuiltApp {
   });
   const ctx = createContext(config, db, dispatcher);
 
-  const app = Fastify({ logger: false }).withTypeProvider<ZodTypeProvider>();
+  // Limite de payload + timeouts (DoS por payload gigante / conexão lenta).
+  const app = Fastify({ logger: false, bodyLimit: 256 * 1024, connectionTimeout: 30_000, requestTimeout: 30_000 }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
+
+  registerSecurityHeaders(app);
 
   // OpenAPI 3.1 gerado a partir dos esquemas Zod das rotas.
   void app.register(fastifySwagger, {
@@ -101,6 +91,39 @@ export function buildApp(options: BuildAppOptions = {}): BuiltApp {
 
   app.get("/openapi.json", async () => app.swagger());
 
+  // ---- rate limit (antes da autenticação: limita até o flood sem chave) ----
+  // Geral: 300 req/min por chave (ou IP sem chave) em tudo sob /v1 (exceto
+  // /v1/health). Criação de cobrança: limite próprio e mais restrito
+  // (configurável; padrão 60/min por chave). 429 sempre com `Retry-After`.
+  const generalLimiter = options.disableRateLimit ? null : new RateLimiter(300, 60_000);
+  const chargeLimiter = options.disableRateLimit
+    ? null
+    : new RateLimiter(config.rateLimitMax, config.rateLimitWindowMs);
+  app.addHook("onRequest", async (request, reply) => {
+    if (!request.url.startsWith("/v1/")) return;
+    if (request.url === "/v1/health" || request.url.startsWith("/v1/health?")) return;
+    if (!generalLimiter && !chargeLimiter) return;
+    const key = String(request.headers["x-api-key"] ?? request.ip);
+    if (generalLimiter) {
+      const retryAfter = generalLimiter.check(key);
+      if (retryAfter > 0) {
+        return reply
+          .header("Retry-After", String(retryAfter))
+          .code(429)
+          .send({ error: "rate_limited", message: "Limite de requisições por minuto atingido", statusCode: 429 });
+      }
+    }
+    if (chargeLimiter && request.method === "POST" && request.url === "/v1/charges") {
+      const retryAfter = chargeLimiter.check(key);
+      if (retryAfter > 0) {
+        return reply
+          .header("Retry-After", String(retryAfter))
+          .code(429)
+          .send({ error: "rate_limited", message: "Limite de 60 cobranças por minuto atingido", statusCode: 429 });
+      }
+    }
+  });
+
   // ---- autenticação: X-Api-Key em tudo sob /v1 (exceto /health) -----------
   app.addHook("onRequest", async (request, _reply) => {
     if (!request.url.startsWith("/v1/")) return;
@@ -108,18 +131,6 @@ export function buildApp(options: BuildAppOptions = {}): BuiltApp {
     const apiKey = request.headers["x-api-key"];
     if (typeof apiKey !== "string" || apiKey !== config.apiKey) {
       throw ApiError.unauthorized();
-    }
-  });
-
-  // ---- rate limit: POST /v1/charges, 60/min por chave -----------------------
-  const allowCharge = options.disableRateLimit
-    ? () => true
-    : createRateLimiter(config.rateLimitMax, config.rateLimitWindowMs);
-  app.addHook("onRequest", async (request, _reply) => {
-    if (request.method !== "POST" || request.url !== "/v1/charges") return;
-    const key = String(request.headers["x-api-key"] ?? "anonymous");
-    if (!allowCharge(key)) {
-      throw new ApiError(429, "rate_limited", "Limite de 60 cobranças por minuto atingido");
     }
   });
 
