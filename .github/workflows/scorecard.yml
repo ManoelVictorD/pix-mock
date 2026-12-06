@@ -1,0 +1,45 @@
+name: Scorecard
+
+# OSSF Scorecard (somente leitura): avalia a postura de segurança da
+# cadeia de suprimentos do repositório (branch protection, dependências
+# fixadas, code review, SAST, etc.) e publica o resultado no code
+# scanning. Não bloqueia nada — é medição, não portão. Roda toda
+# segunda-feira e sob demanda (workflow_dispatch); o resultado alimenta
+# o THREAT-MODEL.
+#
+# Permissões: o `publish_results` do Scorecard EXIGE que os writes
+# vivam no nível do job — com `security-events: write` ou `id-token:
+# write` no topo, o webapp do OSSF rejeita a publicação (400). Por isso
+# o topo é `read-all` e os writes estão no job.
+#
+# Actions fixadas por SHA (não por tag móvel): uma tag pode ser
+# reescrita; o SHA não. O Dependabot (github-actions) propõe a
+# atualização quando sai versão nova.
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions: read-all
+
+jobs:
+  analysis:
+    name: Scorecard analysis
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      contents: read
+      id-token: write
+      actions: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Rodar Scorecard
+        uses: ossf/scorecard-action@f49aabe0b5af0936a0987cfb85d86b75731b0186 # v2.4.1
+        with:
+          results_file: results.sarif
+          results_format: sarif
+          publish_results: true

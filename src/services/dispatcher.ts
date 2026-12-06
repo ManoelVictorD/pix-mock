@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import type { PixMockDb } from "../db.js";
+import { isBlockedWebhookUrl } from "../ssrf.js";
 
 /**
  * Entrega assíncrona de webhooks: nunca bloqueia a resposta da API.
@@ -87,6 +88,27 @@ export class WebhookDispatcher {
     if (this.closed) return;
     const delivery = this.db.getWebhookDelivery(deliveryId);
     if (!delivery || delivery.status !== "pending") return;
+
+    // SSRF (B10): URL bloqueada (metadata/link-local) nunca é buscada —
+    // vai direto para a DLQ, sem retry (retry não resolveria).
+    if (isBlockedWebhookUrl(delivery.url)) {
+      const blockedError = "URL bloqueada (endereço reservado: metadata/link-local)";
+      this.db.updateWebhookDelivery(deliveryId, { status: "dead", last_error: blockedError, next_retry_at: null });
+      this.db.insertDlq({
+        webhook_id: deliveryId,
+        charge_id: delivery.charge_id,
+        event_type: delivery.event_type,
+        payload: delivery.payload,
+        reason: blockedError,
+      });
+      this.db.insertEvent(delivery.charge_id, "webhook.dead", {
+        webhook_id: deliveryId,
+        event: delivery.event_type,
+        attempts: 0,
+        error: blockedError,
+      });
+      return;
+    }
 
     const attemptNumber = delivery.attempts + 1;
     this.db.updateWebhookDelivery(deliveryId, { attempts: attemptNumber });

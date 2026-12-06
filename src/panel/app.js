@@ -1,4 +1,4 @@
-/* Painel do pix-mock — vanilla JS, sem build. A chave fica no localStorage do navegador. */
+/* Painel do pix-mock — vanilla JS, sem build. A chave vive só em memória (variável de módulo): fechar a aba esquece a chave. Nunca vai para localStorage. */
 (function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -12,14 +12,16 @@
     })[ch]);
   }
 
-  function getKey() { return localStorage.getItem("pix-mock-api-key") || ""; }
+  // A chave vive só em memória: nunca é persistida no navegador.
+  let apiKey = "";
+  function getKey() { return apiKey; }
   function setMsg(text, isError) {
     msg.textContent = text;
     msg.style.color = isError ? "#ff6b6b" : "#ffb020";
   }
   async function api(path, options) {
     const key = getKey();
-    if (!key) { setMsg("Informe a X-Api-Key no topo da página (gerada no boot do servidor).", true); throw new Error("sem chave"); }
+    if (!key) { setMsg("Informe a X-Api-Key no topo da página (gerada no boot do servidor; está em data/api-key.txt).", true); throw new Error("sem chave"); }
     const res = await fetch(path, {
       ...options,
       headers: { "X-Api-Key": key, "content-type": "application/json", ...(options && options.headers) },
@@ -95,8 +97,8 @@
   async function refreshAll() { await loadCharges(); await loadEvents(); }
 
   $("savekey").addEventListener("click", () => {
-    localStorage.setItem("pix-mock-api-key", $("apikey").value.trim());
-    setMsg("Chave salva neste navegador.");
+    apiKey = $("apikey").value.trim();
+    setMsg("Chave guardada só nesta aba (em memória).");
     refreshAll();
   });
   $("refresh").addEventListener("click", refreshAll);

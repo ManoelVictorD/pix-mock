@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isBlockedWebhookUrl } from "./ssrf.js";
 
 /**
  * Esquemas Zod v4 — fonte única de verdade para validação, tipos e OpenAPI.
@@ -29,6 +30,9 @@ export const CreateChargeSchema = z.object({
     .url("webhook_url deve ser uma URL válida")
     .refine((u) => u.startsWith("http://") || u.startsWith("https://"), {
       message: "webhook_url deve usar http:// ou https://",
+    })
+    .refine((u) => !isBlockedWebhookUrl(u), {
+      message: "webhook_url aponta para endereço reservado (metadata/link-local) — bloqueado",
     })
     .max(2048, "webhook_url com no máximo 2048 caracteres")
     .optional(),

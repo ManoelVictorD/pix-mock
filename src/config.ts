@@ -3,8 +3,10 @@ import { randomBytes } from "node:crypto";
 /**
  * Configuração por variáveis de ambiente. Falha fechada: nada obrigatório
  * impede o boot em dev — chave de API e segredo de webhook são gerados no
- * primeiro boot e impressos UMA vez no log (nunca persistidos em arquivo).
- * Em produção, fixe PIX_MOCK_API_KEY e PIX_MOCK_WEBHOOK_SECRET no ambiente.
+ * primeiro boot e gravados em arquivo 0600 (data/api-key.txt), nunca
+ * impressos no log. Chave/segredo fixados manualmente precisam ter ao menos
+ * 16 caracteres (B1). Em produção, fixe PIX_MOCK_API_KEY e
+ * PIX_MOCK_WEBHOOK_SECRET no ambiente.
  */
 export interface AppConfig {
   port: number;
@@ -47,6 +49,12 @@ function parseDelaysEnv(raw: string | undefined, fallback: number[]): number[] {
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const apiKeyFromEnv = env.PIX_MOCK_API_KEY?.trim();
   const secretFromEnv = env.PIX_MOCK_WEBHOOK_SECRET?.trim();
+  if (apiKeyFromEnv !== undefined && apiKeyFromEnv.length < 16) {
+    throw new Error("PIX_MOCK_API_KEY deve ter ao menos 16 caracteres");
+  }
+  if (secretFromEnv !== undefined && secretFromEnv.length < 16) {
+    throw new Error("PIX_MOCK_WEBHOOK_SECRET deve ter ao menos 16 caracteres");
+  }
   const apiKey = apiKeyFromEnv ?? randomBytes(24).toString("hex");
   const webhookSecret = secretFromEnv ?? randomBytes(32).toString("hex");
   return {

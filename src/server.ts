@@ -10,6 +10,7 @@ import {
 } from "fastify-type-provider-zod";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { loadConfig, type AppConfig } from "./config.js";
 import { PixMockDb } from "./db.js";
 import { ApiError } from "./errors.js";
@@ -185,8 +186,14 @@ async function main(): Promise<void> {
   console.info(`[pix-mock] ouvindo em http://${config.host}:${config.port}`);
   console.info("[pix-mock] painel: /panel/ | OpenAPI: /openapi.json | saúde: /health");
   if (config.apiKeyGenerated) {
+    // A chave gerada NUNCA vai para o log (A11): vai para um arquivo 0600
+    // ao lado do banco; o log só diz onde ela está.
+    const keyDir = config.dbPath === ":memory:" ? "./data" : dirname(config.dbPath);
+    mkdirSync(keyDir, { recursive: true });
+    const keyPath = join(keyDir, "api-key.txt");
+    writeFileSync(keyPath, `${config.apiKey}\n`, { mode: 0o600 });
     console.info(
-      `[pix-mock] X-Api-Key gerada neste boot (guarde-a; não será mostrada de novo): ${config.apiKey}`,
+      `[pix-mock] X-Api-Key gerada neste boot e gravada em ${keyPath} (modo 0600). Defina PIX_MOCK_API_KEY para fixá-la.`,
     );
   }
   if (config.webhookSecretGenerated) {

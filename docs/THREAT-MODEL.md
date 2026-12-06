@@ -21,8 +21,8 @@
 |---|---|---|
 | Curioso na mesma rede | O mock roda em `0.0.0.0:3000` sem TLS; alguém na rede lê a chave no tráfego ou chama a API. | Uso pretendido é `localhost`; o README orienta não expor. Em exposição, usar proxy com TLS + autenticação. |
 | Vazamento de segredo no repo | Chave ou segredo commitado por acidente. | `.env.example` com chaves vazias; `.env` no `.gitignore`; Gitleaks com varredura de **histórico completo** no CI (bloqueante); segredo nunca vai para log. |
-| Chave fraca / adivinhável | Chave fixada manualmente como `123456`. | Quando não fixada, a chave é `randomBytes(24)` (192 bits) e o segredo `randomBytes(32)` (256 bits). |
-| SSRF via `webhook_url` | O dev (ou quem tem a chave) cadastra uma URL interna (`http://169.254.169.254/...`) e o mock faz POST nela. | **Risco aceito e documentado:** o mock existe para POSTar em URLs que o dev escolhe, incluindo `localhost` — é o uso pretendido. Quem tem a chave de API já pode apontar o webhook para onde quiser; o controle é a chave (não exponha o mock) e o timeout de 5s por tentativa. Não usar o mock com dados de produção. |
+| Chave fraca / adivinhável | Chave fixada manualmente como `123456`. | Chave/segredo fixados manualmente precisam ter ao menos 16 caracteres (imposto no boot). Quando não fixados, a chave é `randomBytes(24)` (192 bits) e o segredo `randomBytes(32)` (256 bits). |
+| SSRF via `webhook_url` | O dev (ou quem tem a chave) cadastra uma URL interna (`http://169.254.169.254/...`) e o mock faz POST nela. | **Bloqueio estreito (2026-12-06):** `169.254.0.0/16` (metadata/link-local) e `0.0.0.0/8` são rejeitados na validação do schema E no dispatcher (defesa em profundidade; formas decimais/hex e IPv6 mapeado são normalizadas antes do teste). `localhost` e RFC1918 continuam permitidos por desenho — o mock existe para POSTar em receivers locais do dev. O controle principal continua sendo a chave (não exponha o mock) e o timeout de 5s por tentativa. Não usar o mock com dados de produção. |
 | Webhook forjado | Atacante sem o segredo envia um POST falso ao receptor fingindo ser o mock. | HMAC-SHA256 do corpo com o segredo; o README traz exemplo de verificação no receptor. Assinatura errada = descartar. |
 | Replay de webhook | Atacante reenvia um webhook antigo válido. | Mitigação parcial na v1: o payload inclui `charge_id`, `status` e `created_at`; o receptor deve tratar eventos como idempotentes por `(charge_id, event)`. Timestamp/nonce anti-replay é item de v2. |
 | Injeção de SQL | Entrada maliciosa em `description`, `id` etc. | **Prepared statements em tudo** (`better-sqlite3`); nenhuma concatenação de SQL. Validação Zod antes de qualquer uso. |
@@ -73,17 +73,19 @@ Implementadas nesta data; cada item tem teste automatizado ou evidência em
   caracteres. O restante já usava Zod em tudo (body, query, params). Webhook
   de saída assinado com HMAC-SHA256 (`X-Pix-Mock-Signature`) — sem mudança.
   `webhook_url` com `http://` continua permitido por desenho (o mock existe
-  para POSTar em URLs que o dev escolhe, incluindo `localhost` — risco SSRF
-  já aceito e documentado na tabela acima).
+  para POSTar em URLs que o dev escolhe, incluindo `localhost`), mas
+  `169.254.0.0/16` e `0.0.0.0/8` são bloqueados (schema + dispatcher) —
+  ver a linha SSRF na tabela acima.
 - **Timeout e limite de payload**: `bodyLimit` 256 KiB, `connectionTimeout`
   e `requestTimeout` de 30 s no Fastify.
 - **Logs sem dado sensível**: revisado — sem mudança: só metadados; o corpo
-  do webhook nunca é logado. A chave gerada no boot é impressa UMA vez no
-  log por desenho (só quando não fixada por env; fixe `PIX_MOCK_API_KEY`).
+  do webhook nunca é logado. A chave gerada no boot é gravada em
+  `data/api-key.txt` (0600) — nunca vai para o log (só quando não fixada
+  por env; fixe `PIX_MOCK_API_KEY`).
 - **Dependabot**: cobre npm, GitHub Actions e Docker.
 - **CodeQL security-extended**: job `CodeQL (security-extended)` no CI, além
   do Semgrep. **Dependency review**: job no CI (só em PR, falha em HIGH+).
-- **Branch protection**: `main` exige PR + status checks do CI (verificado
+- **Branch protection**: `main` exige status checks do CI (sem exigir PR) (verificado
   via API; pushes via API do mantenedor continuam funcionando).
 - **Força bruta**: N/A — não há login; a autenticação é por chave de API
   (`X-Api-Key`) e o rate limit por chave cobre o abuso.
@@ -100,3 +102,61 @@ Nenhum segredo está hardcoded; todos vivem em variáveis de ambiente
 
 Se um segredo vazar: rotacione imediatamente, revogue o antigo e registre o
 incidente (data, escopo, ação) — nunca apenas "troque e esqueça".
+
+## Cadeia de suprimentos (A17–A19, A25)
+
+- **Actions fixadas por SHA** (A17): todo `uses:` do CI usa SHA de commit, não
+  tag móvel — uma tag pode ser reescrita, o SHA não. O Dependabot
+  (github-actions) propõe a atualização quando sai versão nova.
+- **Scorecard** (A18): workflow `.github/workflows/scorecard.yml` (OSSF,
+  semanal às segundas 06:00 UTC + sob demanda), publica o resultado no code
+  scanning. Não bloqueia nada — é medição.
+- **SARIF + CodeQL estendido** (A19): Semgrep (bloqueante) envia SARIF com
+  `upload-sarif@v4`; CodeQL com `queries: security-extended`.
+- **SBOM** (A25): o CI gera um SBOM CycloneDX (`sbom.cdx.json`) a cada run e
+  o publica como artefato do workflow.
+- **Permissões mínimas do CI** (A23): topo `contents: read`; só o job do
+  Semgrep tem `security-events: write` (e o job que publica o SBOM tem
+  `actions: write`).
+
+## Plano de resposta a incidente (A26)
+
+Se algo der errado (segredo vazado, acesso indevido, dado exposto, serviço
+fora do ar por causa de ataque):
+
+1. **Quem**: o mantenedor (Manoel Victor Duarte — victorduarterabelo@gmail.com)
+   é o responsável pela resposta; não há equipe de plantão.
+2. **Conter**: parar o mock, rotacionar `PIX_MOCK_API_KEY` e `PIX_MOCK_WEBHOOK_SECRET`, e atualizar os clientes do mock.
+3. **Prazo**: contenção em até 24h após a detecção; correção definitiva na
+   próxima release (ou imediatamente, se o risco for crítico).
+4. **Comunicar**: mock local, sem dado real e sem cliente externo: não há quem avisar; registre o incidente neste THREAT-MODEL.
+5. **Registrar**: anotar data, escopo, causa raiz e ação tomada neste
+   THREAT-MODEL — nunca apenas "trocar e esquecer".
+
+## Monitoramento (A28)
+
+Sem monitoramento externo: o serviço é auto-hospedado em localhost, sem URL
+pública para monitorar. O que existe: endpoint `/health`, logs do servidor e o alerta de saúde do CI.. Alerta externo (UptimeRobot
+ou similar) só faz sentido se o serviço ganhar URL pública — decisão futura
+do mantenedor.
+
+## Backup e restauração (B12)
+
+O banco é um arquivo SQLite local (`./data/pix-mock.db`). Backup diário no
+host (cópia consistente com o banco em uso):
+
+```bash
+sqlite3 ./data/pix-mock.db ".backup 'backup-pix-mock-$(date +%F).db'"
+```
+
+Teste de restore mensal: abrir a cópia com `sqlite3`, rodar
+`PRAGMA integrity_check` e contar as cobranças. Os dados do mock são
+descartáveis por desenho (o backup existe para não perder o histórico de
+testes).
+
+## Resiliência (A22)
+
+Sem `Idempotency-Key` no `POST /v1/charges` — aceito por desenho: é um
+mock, sem dinheiro real; o replay cria outra cobrança simulada. As
+transições de estado têm guarda (409 se o status não permite a transição) e
+o webhook de saída é idempotente (só tenta se o status for `pending`).
