@@ -46,7 +46,7 @@ jobs:
       - name: Build da imagem
         run: docker build -t pix-mock:${{ github.sha }} .
       - name: Trivy (imagem)
-        uses: aquasecurity/trivy-action@0.36.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: pix-mock:${{ github.sha }}
           format: table
@@ -54,7 +54,7 @@ jobs:
           ignore-unfixed: true
           severity: CRITICAL,HIGH
       - name: Trivy (filesystem / dependências)
-        uses: aquasecurity/trivy-action@0.36.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
