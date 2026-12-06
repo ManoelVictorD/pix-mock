@@ -1,0 +1,18 @@
+services:
+  pix-mock:
+    build: .
+    container_name: pix-mock
+    ports:
+      - "3000:3000"
+    environment:
+      # Fixe a chave e o segredo aqui (ou num .env) para não mudarem a cada boot.
+      # PIX_MOCK_API_KEY: troque-por-uma-chave-forte
+      # PIX_MOCK_WEBHOOK_SECRET: troque-por-um-segredo-forte
+      PIX_MOCK_SEED: pix-mock-seed
+      PIX_MOCK_DB_PATH: /app/data/pix-mock.db
+    volumes:
+      - pix-mock-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  pix-mock-data:

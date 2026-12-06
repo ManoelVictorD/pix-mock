@@ -1,0 +1,25 @@
+# Dependências
+node_modules/
+npm-debug.log*
+
+# Build
+dist/
+
+# Banco local e dados de execução
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Ambiente (nunca commitar segredos)
+.env
+.env.local
+
+# SO / editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Testes
+coverage/
