@@ -43,3 +43,12 @@ jobs:
           results_file: results.sarif
           results_format: sarif
           publish_results: true
+
+      # O publish_results da Action publica no OSSF (scorecard.dev), NÃO no
+      # code scanning do GitHub: o SARIF precisa deste upload separado para
+      # aparecer na aba Security do repo.
+      - name: Publicar resultado no code scanning
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          sarif_file: results.sarif
+          category: Scorecard
