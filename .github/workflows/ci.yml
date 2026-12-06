@@ -74,3 +74,13 @@ jobs:
         uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  semgrep:
+    name: Semgrep (SAST)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar Semgrep
+        run: pipx install semgrep==1.188.0 || pip install --break-system-packages semgrep==1.188.0
+      - name: Semgrep — varredura SAST (ERROR bloqueia)
+        run: semgrep scan --config auto --severity ERROR --error --exclude node_modules --exclude dist --exclude package-lock.json --exclude target --exclude .pio --exclude coverage

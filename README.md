@@ -190,6 +190,19 @@ npm run build      # compila para dist/
 - Modelo de ameaças completo em [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md)
   e arquitetura em [`docs/architecture.md`](docs/architecture.md).
 
+## Próximos passos / Roadmap (v2 e além)
+
+A v1 é a versão recomendada; as expansões abaixo já estão definidas e documentadas (sem promessa de prazo):
+
+- **v2 — PSP real (opcional)** — modo "pass-through" que, além de simular, pode encaminhar a cobrança para um PSP (Asaas, AbacatePay) quando configurado — sem quebrar o modo mock.
+- **v2 — Pix automático / dinâmico** — QR dinâmico com `location` apontando para o próprio mock.
+- **v2 — Autenticação** — chaves por cliente + escopos, em vez de uma chave global.
+- **v2 — Fila durável** — trocar os `setTimeout` por uma fila persistida (ex.: BullMQ + Redis) para retries sobreviverem a reinícios sem perda.
+- **v2 — Multi-tenant** — isolar cobranças/eventos por tenant.
+- **v2 — Boleto/cartão** — outros meios simulados no mesmo ciclo de vida.
+
+Detalhes em [`docs/architecture.md`](docs/architecture.md).
+
 ## Licença
 
 MIT — veja [LICENSE](LICENSE).

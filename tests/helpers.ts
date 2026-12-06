@@ -27,3 +27,25 @@ export function authHeaders(): Record<string, string> {
 export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
+
+/**
+ * Aguarda uma condição (polling) em vez de dormir um tempo fixo.
+ * Evita flakiness: o teste avança assim que a condição é verdadeira, e só
+ * falha se ela não acontecer dentro do timeout. Use para entregas de
+ * webhook/retries, que são assíncronos e variam com a carga da máquina.
+ */
+export async function waitFor(
+  condition: () => boolean | Promise<boolean>,
+  options: { timeoutMs?: number; intervalMs?: number; message?: string } = {},
+): Promise<void> {
+  const timeoutMs = options.timeoutMs ?? 5000;
+  const intervalMs = options.intervalMs ?? 10;
+  const started = Date.now();
+  for (;;) {
+    if (await condition()) return;
+    if (Date.now() - started > timeoutMs) {
+      throw new Error(options.message ?? `waitFor: condição não satisfeita em ${timeoutMs}ms`);
+    }
+    await sleep(intervalMs);
+  }
+}

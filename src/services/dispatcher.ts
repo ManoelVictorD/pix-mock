@@ -108,6 +108,8 @@ export class WebhookDispatcher {
           signal: controller.signal,
         });
         if (response.status >= 200 && response.status < 300) {
+          // O app pode ter fechado durante o fetch: não tocar no banco.
+          if (this.closed) return;
           this.db.updateWebhookDelivery(deliveryId, { status: "delivered", next_retry_at: null });
           this.db.insertEvent(delivery.charge_id, "webhook.delivered", {
             webhook_id: deliveryId,
@@ -128,6 +130,9 @@ export class WebhookDispatcher {
             : err.message
           : "erro desconhecido";
     }
+
+    // O app pode ter fechado durante o fetch: não tocar no banco.
+    if (this.closed) return;
 
     const maxAttempts = this.retryDelaysMs.length + 1;
     if (attemptNumber < maxAttempts) {

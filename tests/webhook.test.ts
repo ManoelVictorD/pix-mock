@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { PixMockDb } from "../src/db.js";
 import { WebhookDispatcher } from "../src/services/dispatcher.js";
 import { signWebhookPayload, verifyWebhookSignature } from "../src/services/webhooks.js";
-import { sleep } from "./helpers.js";
+import { waitFor } from "./helpers.js";
 
 const SECRET = "segredo-de-teste";
 
@@ -67,7 +67,7 @@ describe("entrega de webhook", () => {
       event: "charge.paid",
       charge_id: "PMTESTE1",
     });
-    await sleep(100);
+    await waitFor(() => db.getWebhookDelivery(id)?.status === "delivered");
     const delivery = db.getWebhookDelivery(id)!;
     expect(delivery.status).toBe("delivered");
     expect(delivery.attempts).toBe(1);
@@ -90,7 +90,10 @@ describe("entrega de webhook", () => {
     const id = dispatcher.enqueue("PMTESTE2", "http://localhost:9/hook", "charge.paid", {
       event: "charge.paid",
     });
-    await sleep(300);
+    await waitFor(() => {
+      const d = db.getWebhookDelivery(id);
+      return d?.status === "delivered" && d.attempts === 3;
+    });
     const delivery = db.getWebhookDelivery(id)!;
     expect(delivery.status).toBe("delivered");
     expect(delivery.attempts).toBe(3);
@@ -106,7 +109,7 @@ describe("entrega de webhook", () => {
     const id = dispatcher.enqueue("PMTESTE3", "http://localhost:9/hook", "charge.paid", {
       event: "charge.paid",
     });
-    await sleep(300);
+    await waitFor(() => db.getWebhookDelivery(id)?.status === "dead");
     const delivery = db.getWebhookDelivery(id)!;
     expect(delivery.status).toBe("dead");
     expect(delivery.attempts).toBe(3); // 1 inicial + 2 retries
@@ -129,7 +132,7 @@ describe("entrega de webhook", () => {
     const id = dispatcher.enqueue("PMTESTE4", "http://localhost:9/hook", "charge.paid", {
       event: "charge.paid",
     });
-    await sleep(200);
+    await waitFor(() => db.getWebhookDelivery(id)?.status === "dead");
     expect(db.getWebhookDelivery(id)!.status).toBe("dead");
     expect(db.countDlq()).toBe(1);
     dispatcher.close();
@@ -145,11 +148,11 @@ describe("entrega de webhook", () => {
     const id = dispatcher.enqueue("PMTESTE5", "http://localhost:9/hook", "charge.paid", {
       event: "charge.paid",
     });
-    await sleep(200);
+    await waitFor(() => db.getWebhookDelivery(id)?.status === "dead");
     expect(db.getWebhookDelivery(id)!.status).toBe("dead");
     fail = false;
     expect(dispatcher.retryNow(id)).toBe(true);
-    await sleep(100);
+    await waitFor(() => db.getWebhookDelivery(id)?.status === "delivered");
     const delivery = db.getWebhookDelivery(id)!;
     expect(delivery.status).toBe("delivered");
     expect(delivery.attempts).toBe(1); // tentativas zeradas no reenvio manual
@@ -165,7 +168,7 @@ describe("entrega de webhook", () => {
     const id = dispatcher.enqueue("PMTESTE6", "http://localhost:9/hook", "charge.paid", {
       event: "charge.paid",
     });
-    await sleep(100);
+    await waitFor(() => db.getWebhookDelivery(id)?.status === "delivered");
     expect(db.getWebhookDelivery(id)!.status).toBe("delivered");
     expect(dispatcher.retryNow(id)).toBe(false);
     dispatcher.close();
@@ -195,7 +198,7 @@ describe("entrega de webhook", () => {
       event: "charge.paid",
       charge_id: "PMTESTE7",
     });
-    await sleep(300);
+    await waitFor(() => received.length === 1);
     expect(received).toHaveLength(1);
     expect(received[0].event).toBe("charge.paid");
     expect(verifyWebhookSignature(SECRET, received[0].body, received[0].signature)).toBe(true);

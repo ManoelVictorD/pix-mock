@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { BuiltApp } from "../src/server.js";
 import { validateBrCode } from "../src/brcode.js";
-import { authHeaders, makeTestApp, sleep, TEST_API_KEY } from "./helpers.js";
+import { authHeaders, makeTestApp, waitFor, TEST_API_KEY } from "./helpers.js";
 
 let built: BuiltApp;
 
@@ -316,7 +316,22 @@ describe("webhook ponta a ponta via API", () => {
         headers: authHeaders(),
         payload: {},
       });
-      await sleep(400);
+      // Espera o evento pago chegar AO SERVIDOR e TODAS as entregas da
+      // cobrança estarem "delivered" no banco (charge.created também).
+      // Esperar só o array `received` não basta: há uma janela entre o
+      // servidor receber e o dispatcher marcar como entregue no banco.
+      await waitFor(async () => {
+        const paid =
+          received.filter((r) => JSON.parse(r.body).event === "charge.paid").length === 1;
+        if (!paid) return false;
+        const res = await built.app.inject({
+          method: "GET",
+          url: `/v1/webhooks?charge_id=${id}`,
+          headers: authHeaders(),
+        });
+        const list = res.json() as { status: string }[];
+        return list.length > 0 && list.every((d) => d.status === "delivered");
+      });
       const paidEvents = received.filter((r) => JSON.parse(r.body).event === "charge.paid");
       expect(paidEvents).toHaveLength(1);
       const deliveries = await built.app.inject({
@@ -335,7 +350,11 @@ describe("webhook ponta a ponta via API", () => {
       amount_cents: 1500,
       webhook_url: "http://127.0.0.1:9/inexistente",
     });
-    await sleep(500); // charge.created esgota as tentativas
+    // charge.created esgota as tentativas (retry com backoff)
+    await waitFor(async () => {
+      const r = await built.app.inject({ method: "GET", url: "/v1/dlq", headers: authHeaders() });
+      return (r.json() as unknown[]).length >= 1;
+    });
     const dlq = await built.app.inject({
       method: "GET",
       url: "/v1/dlq",
