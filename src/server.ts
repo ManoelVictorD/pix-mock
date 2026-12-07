@@ -93,9 +93,12 @@ export function buildApp(options: BuildAppOptions = {}): BuiltApp {
   app.get("/openapi.json", async () => app.swagger());
 
   // ---- rate limit (antes da autenticação: limita até o flood sem chave) ----
-  // Geral: 300 req/min por chave (ou IP sem chave) em tudo sob /v1 (exceto
-  // /v1/health). Criação de cobrança: limite próprio e mais restrito
-  // (configurável; padrão 60/min por chave). 429 sempre com `Retry-After`.
+  // Geral: 300 req/min por IP em tudo sob /v1 (exceto /health). Criação de
+  // cobrança: limite próprio e mais restrito (configurável; padrão 60/min
+  // por chave). 429 sempre com `Retry-After`.
+  // O limite geral é indexado pelo IP — nunca pela X-Api-Key apresentada:
+  // girar chaves falsas burlava o limite (cada chave ganhava um balde
+  // novo e tudo virava 401 sem 429). Achado do teste adversário (A21).
   const generalLimiter = options.disableRateLimit ? null : new RateLimiter(300, 60_000);
   const chargeLimiter = options.disableRateLimit
     ? null
@@ -104,7 +107,7 @@ export function buildApp(options: BuildAppOptions = {}): BuiltApp {
     if (!request.url.startsWith("/v1/")) return;
     if (request.url === "/v1/health" || request.url.startsWith("/v1/health?")) return;
     if (!generalLimiter && !chargeLimiter) return;
-    const key = String(request.headers["x-api-key"] ?? request.ip);
+    const key = request.ip;
     if (generalLimiter) {
       const retryAfter = generalLimiter.check(key);
       if (retryAfter > 0) {
@@ -142,6 +145,15 @@ export function buildApp(options: BuildAppOptions = {}): BuiltApp {
         error: error.code,
         message: error.message,
         statusCode: error.statusCode,
+      });
+    }
+    // Corpo JSON inválido (inclui `__proto__`, rejeitado pelo parser seguro
+    // do Fastify antes de chegar à rota): erro do cliente, não interno.
+    if ((error as { code?: string }).code === "FST_ERR_CTP_INVALID_JSON_BODY") {
+      return reply.code(400).send({
+        error: "validation_error",
+        message: "Corpo JSON inválido",
+        statusCode: 400,
       });
     }
     if (hasZodFastifySchemaValidationErrors(error)) {

@@ -160,3 +160,34 @@ Sem `Idempotency-Key` no `POST /v1/charges` — aceito por desenho: é um
 mock, sem dinheiro real; o replay cria outra cobrança simulada. As
 transições de estado têm guarda (409 se o status não permite a transição) e
 o webhook de saída é idempotente (só tenta se o status for `pending`).
+
+## Correção — baseline v2.3 (2026-12-07)
+
+- **A32 (Node 20 → 22):** CI (`node-version: 22`) e `engines` (`>=22.12`
+  em `package.json` + lockfile); `Dockerfile` com `node:22-bookworm-slim`
+  fixado por digest (`sha256:d20a7b8b…`, verificado no Docker Hub em
+  07/12/2026). Mantido o `bookworm-slim` (não o `alpine`): o build stage
+  usa `apt-get` e compila o `better-sqlite3` nativo.
+- **A34 (`actions.lock`):** lockfile gerado + job `lockfile` no CI
+  (`gh actions-lock --verify`); `zizmor` 1.33.1 no CI (job `zizmor`,
+  action `zizmorcore/zizmor-action` v0.9.2 fixada por SHA) e local — 0
+  achados após as correções (`persist-credentials: false` em todos os
+  checkouts; cooldown de 7 dias no Dependabot).
+- **A21 (teste adversário):** suíte em `tests/adversarial.test.ts` (61
+  vetores) + `docs/TESTE-ADVERSARIO.md`, executada localmente. Achados
+  corrigidos na mesma passada: rate limit burlável por rotação de chave
+  (agora indexado pelo IP) e erro `internal_error` no JSON inválido
+  (agora `validation_error` 400) — ver o documento.
+- **A26 (plano de incidente):** `docs/INCIDENT-RESPONSE.md` criado.
+- **A25 (SBOM):** já presente — o job `docker` do CI gera SBOM CycloneDX
+  com Trivy e publica o artefato `sbom-pix-mock`; verificado, sem job
+  duplicado.
+- **PinnedDeps:** imagens Docker fixadas por digest (acima); todas as
+  Actions fixadas por SHA (A17); `pipx install semgrep==1.188.0` sem
+  hash — o Scorecard conta como não fixado (mesma situação do
+  preco-certo: melhoria futura, ver o relatório).
+- **Dependabot:** ignorado o major do `eslint` (≥ 10) em
+  `.github/dependabot.yml` — o `@typescript-eslint` 8.x não suporta o
+  ESLint 10 (o PR #5 do Dependabot quebrava o Lint); revisitar quando
+  sair o `@typescript-eslint` compatível.
+- **Testes:** 77 → 138 (61 vetores adversários novos).
