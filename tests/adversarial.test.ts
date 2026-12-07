@@ -136,27 +136,23 @@ describe("criação de cobrança — valores hostis", () => {
 });
 
 describe("webhook_url — SSRF disfarçado", () => {
+  // [url, deve ser bloqueada?] — o host real é o que vale: em
+  // "http://169.254.169.254:80@exemplo.com/" o host é exemplo.com (o IP
+  // é só userinfo), então NÃO é bloqueada.
   it.each([
-    "http://169.254.169.254/latest/meta-data/",
-    "http://169.254.1.2/",
-    "http://2852039166/", // 169.254.169.254 em decimal
-    "http://0xa9.0xfe.0xa9.0xfe/", // em hex
-    "http://[::ffff:169.254.169.254]/",
-    "http://[::ffff:a9fe:a9fe]/",
-    "http://0.0.0.0/",
-    "http://0.1.2.3/",
-    "http://user:pass@169.254.169.254/", // userinfo não esconde o host
-    "http://exemplo.com@169.254.169.254/",
-    "http://169.254.169.254:80@exemplo.com/", // host real é exemplo.com → NÃO bloqueado
-  ])("%s", (url) => {
-    const blocked = isBlockedWebhookUrl(url);
-    if (url.includes("exemplo.com/") && url.startsWith("http://169.254.169.254:80@")) {
-      expect(blocked).toBe(false); // o host é exemplo.com; o IP é userinfo
-    } else if (url === "http://169.254.169.254:80@exemplo.com/") {
-      expect(blocked).toBe(false);
-    } else {
-      expect(blocked).toBe(true);
-    }
+    ["http://169.254.169.254/latest/meta-data/", true],
+    ["http://169.254.1.2/", true],
+    ["http://2852039166/", true], // 169.254.169.254 em decimal
+    ["http://0xa9.0xfe.0xa9.0xfe/", true], // em hex
+    ["http://[::ffff:169.254.169.254]/", true],
+    ["http://[::ffff:a9fe:a9fe]/", true],
+    ["http://0.0.0.0/", true],
+    ["http://0.1.2.3/", true],
+    ["http://user:pass@169.254.169.254/", true], // userinfo não esconde o host
+    ["http://exemplo.com@169.254.169.254/", true],
+    ["http://169.254.169.254:80@exemplo.com/", false],
+  ])("%s → bloqueada: %s", (url, blocked) => {
+    expect(isBlockedWebhookUrl(url)).toBe(blocked);
   });
 
   it("a API rejeita webhook para metadata (400), mas aceita localhost por desenho", async () => {
