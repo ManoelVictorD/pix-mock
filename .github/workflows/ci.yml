@@ -19,7 +19,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 22
+          node-version: '24.22.3'
           cache: npm
       - run: npm ci
       - run: npm run lint
@@ -35,7 +35,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 22
+          node-version: '24.22.3'
           cache: npm
       - run: npm ci
       - run: npm audit --audit-level=high
@@ -108,7 +108,12 @@ jobs:
         with:
           persist-credentials: false
       - name: Instalar Semgrep
-        run: pipx install semgrep==1.188.0 || pip install --break-system-packages semgrep==1.188.0
+        # Só pipx, sem fallback para `pip install`: o fallback instalava o
+        # semgrep sem pin por hash e mantinha aberto o alerta
+        # PinnedDependencies do Scorecard. O pipx já vem pré-instalado no
+        # runner ubuntu-latest; se ele faltar, o passo falha de forma
+        # visível (nunca instala por um caminho sem pin).
+        run: pipx install semgrep==1.188.0
       - name: Semgrep — varredura SAST (ERROR bloqueia)
         run: semgrep scan --config auto --severity ERROR --error --sarif --output semgrep.sarif --exclude node_modules --exclude dist --exclude package-lock.json --exclude target --exclude .pio --exclude coverage
       - name: Enviar SARIF ao code scanning
