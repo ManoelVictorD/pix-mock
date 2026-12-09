@@ -16,7 +16,7 @@ workflows:
     '.github/workflows/scorecard.yml':
         - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
         - 'github/codeql-action@915412ff23e8b7659517e607487dbeae018f2934'
-        - 'ossf/scorecard-action@f49aabe0b5af0936a0987cfb85d86b75731b0186'
+        - 'ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5'
 dependencies:
     'actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae':
         ref: 'v5.0.5'
@@ -89,9 +89,9 @@ dependencies:
         commit: 'sha1-e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e'
         owner_id: 90395851
         repo_id: 242854909
-    'ossf/scorecard-action@f49aabe0b5af0936a0987cfb85d86b75731b0186':
-        ref: 'v2.4.1'
-        commit: 'sha1-f49aabe0b5af0936a0987cfb85d86b75731b0186'
+    'ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5':
+        ref: 'v2.6.0'
+        commit: 'sha1-23f22cd43608bae7a1f1fa2603d7314dee9538a5'
         owner_id: 67707773
         repo_id: 421101922
     'zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1':
