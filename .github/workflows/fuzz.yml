@@ -26,5 +26,8 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - run: npm install --no-save fast-check@4
+      # fast-check é devDependency do repo (package.json + package-lock.json),
+      # instalado aqui pelo `npm ci` acima. NUNCA instalar ad-hoc
+      # (`npm install --no-save fast-check@4`): o zizmor `adhoc-packages`
+      # falha o CI (a remediação oficial é o manifesto + lockfile).
       - run: npx vitest run --config fuzz/vitest.fuzz.config.ts
