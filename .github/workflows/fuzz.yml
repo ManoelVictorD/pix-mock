@@ -1,0 +1,30 @@
+# A46 — fuzzing em CI (fast-check, property-based) (baseline v2.9).
+# TypeScript não tem fuzzer nativo na A46; fast-check é a camada equivalente:
+# gera milhares de entradas aleatórias e falha se o parser quebrar.
+# O harness fica em fuzz/fuzz-<parser>.ts (sem sufixo .test — o `npm test`
+# padrão não o pega) e roda só aqui, via fuzz/vitest.fuzz.config.ts.
+# FUZZ_RUNS escala as execuções (padrão 1000; o job usa 5000).
+name: fuzz
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 8 * * 0'
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      FUZZ_RUNS: '5000'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4.4.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm install --no-save fast-check@4
+      - run: npx vitest run --config fuzz/vitest.fuzz.config.ts
