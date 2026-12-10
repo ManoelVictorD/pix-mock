@@ -4,7 +4,9 @@
 # better-sqlite3 não tem prebuilt para todo alvo: o build stage instala as
 # ferramentas de compilação (python3/make/g++) e compila o módulo nativo;
 # o runtime só copia o node_modules já compilado e podado (sem dev deps).
-FROM node:25-bookworm-slim@sha256:81db02c4b671288a03915da9534dbd54f96d0e7c24d80ccc54f5b36b2e684370 AS build
+# Base Node 24.24.0 LTS (A32, 10/12/2026): Node 25 está EOL sem correção
+# (baseline v2.7) — migrado para a linha LTS 24, mesma versão do engines/CI.
+FROM node:24.24.0-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS build
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ \
   && rm -rf /var/lib/apt/lists/*
@@ -14,7 +16,7 @@ COPY tsconfig.json ./
 COPY src ./src
 RUN npm run build && npm prune --omit=dev
 
-FROM node:25-bookworm-slim@sha256:81db02c4b671288a03915da9534dbd54f96d0e7c24d80ccc54f5b36b2e684370 AS runtime
+FROM node:24.24.0-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
 # Atualiza os pacotes Debian (a imagem base traz versões com CVEs corrigidas
