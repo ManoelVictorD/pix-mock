@@ -145,7 +145,11 @@ describe("SSRF no dispatcher (defesa em profundidade)", () => {
     const calls: string[] = [];
     const fetchImpl = (async (url: string | URL | Request) => {
       calls.push(String(url));
-      if (String(url).includes("recebedor.exemplo.com")) {
+      // Comparação por hostname exato (não substring): o includes() aqui
+      // gerava CodeQL js/incomplete-url-substring-sanitization #11/#12 —
+      // "recebedor.exemplo.com.evil.com" casaria o substring. O mock de
+      // teste roteia pelo hostname exato, como o controle real em src/.
+      if (new URL(String(url)).hostname === "recebedor.exemplo.com") {
         return new Response(null, { status: 302, headers: { location: "http://169.254.169.254/latest/meta-data/" } });
       }
       return new Response("{}", { status: 200 });
@@ -179,7 +183,11 @@ describe("SSRF no dispatcher (defesa em profundidade)", () => {
     const calls: string[] = [];
     const fetchImpl = (async (url: string | URL | Request) => {
       calls.push(String(url));
-      if (String(url).includes("recebedor.exemplo.com")) {
+      // Comparação por hostname exato (não substring): o includes() aqui
+      // gerava CodeQL js/incomplete-url-substring-sanitization #11/#12 —
+      // "recebedor.exemplo.com.evil.com" casaria o substring. O mock de
+      // teste roteia pelo hostname exato, como o controle real em src/.
+      if (new URL(String(url)).hostname === "recebedor.exemplo.com") {
         return new Response(null, { status: 302, headers: { location: "http://destino.exemplo.com/fim" } });
       }
       return new Response("{}", { status: 200 });
