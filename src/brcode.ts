@@ -143,8 +143,13 @@ export function validateBrCode(payload: string): { valid: boolean; errors: strin
     if (fields.get("53") !== "986") errors.push('campo 53 deve ser "986" (BRL)');
     if (fields.get("58") !== "BR") errors.push('campo 58 deve ser "BR"');
     const crcField = fields.get("63");
-    const crcIndex = payload.lastIndexOf("6304");
-    if (crcField && crcIndex >= 0) {
+    // O campo 63 é sempre o último TLV: "63" + "04" + 4 hex = 8 caracteres
+    // finais. NÃO usar lastIndexOf("6304"): se o próprio valor do CRC for
+    // "6304", a última ocorrência cai dentro do valor e o CRC calculado passa
+    // a incluir o CRC — falso "CRC inválido" (achado pelo fuzz A46 em
+    // 11/12/2026: payload com CRC 6304 rejeitado; semente 1218819852).
+    const crcIndex = payload.length - 8;
+    if (crcField && crcIndex >= 0 && payload.slice(crcIndex, crcIndex + 4) === "6304") {
       const expected = crc16Ccitt(payload.slice(0, crcIndex + 4));
       if (crcField.toUpperCase() !== expected) {
         errors.push(`CRC16 inválido: esperado ${expected}, encontrado ${crcField}`);

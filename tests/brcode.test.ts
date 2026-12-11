@@ -164,6 +164,22 @@ describe("validateBrCode", () => {
     expect(result.valid).toBe(false);
   });
 
+  it("aceita payload válido cujo CRC calculado é 6304 (regressão A46 — 11/12/2026)", () => {
+    // Achado do fuzz: lastIndexOf("6304") caía dentro do valor do CRC e o
+    // payload válido era rejeitado como "CRC inválido" (semente 1218819852).
+    const payload = buildBrCode({
+      pixKey: "1",
+      receiverName: "q NR8Fd",
+      receiverCity: "8 ",
+      amountCents: 99932784,
+      txid: "DBmrPX",
+    });
+    expect(payload.endsWith("63046304")).toBe(true);
+    const result = validateBrCode(payload);
+    expect(result.valid).toBe(true);
+    expect(result.errors).toEqual([]);
+  });
+
   it("rejeita payload sem campo 26 (sem dados do recebedor)", () => {
     const sem26 = "0002015204000053039865802BR5908PIX MOCK6009SAO PAULO6304";
     const result = validateBrCode(sem26 + crc16Ccitt(sem26));

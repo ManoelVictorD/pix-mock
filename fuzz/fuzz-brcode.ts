@@ -96,7 +96,7 @@ describe("fuzz: BR Code (parseBrCode/validateBrCode)", () => {
           expect(fields.get("00")).toBe("01");
           expect(fields.get("53")).toBe("986");
           expect(fields.get("58")).toBe("BR");
-          expect(fields.get("63")).toBe(crc16Ccitt(payload.slice(0, payload.lastIndexOf("6304") + 4)));
+          expect(fields.get("63")).toBe(crc16Ccitt(payload.slice(0, payload.length - 4))); // campo 63 = últimos 8 chars; lastIndexOf("6304") falha quando o CRC é 6304 (ver brcode.ts)
         },
       ),
       { numRuns: NUM_RUNS },
