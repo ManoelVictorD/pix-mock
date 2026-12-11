@@ -191,3 +191,10 @@ o webhook de saída é idempotente (só tenta se o status for `pending`).
   ESLint 10 (o PR #5 do Dependabot quebrava o Lint); revisitar quando
   sair o `@typescript-eslint` compatível.
 - **Testes:** 77 → 138 (61 vetores adversários novos).
+
+## Canary token (A49)
+
+- **Status: PLANTADA 11/12/2026.** URL: http://canarytokens.com/about/tags/images/u0o9ndbdvb1vshdtqsf9eqqmo/payments.js — alerta para victorduarterabelo@gmail.com (tipo URL, nunca credencial).
+- **Como foi plantada:** token do tipo URL gerado em canarytokens.org em 11/12/2026, com o memo `pix-mock-readme`; URL colada no README (seção Segurança) e registrada aqui.
+- **Gatilho de revisita:** se o alerta não chegar num teste de disparo, revisar o token no canarytokens.org.
+- **NUNCA plantar canary do tipo credencial** (chave falsa): ela tripularia o A1 (Gitleaks) e enfraqueceria a detecção de segredos reais.

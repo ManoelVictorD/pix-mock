@@ -189,7 +189,7 @@ npm run build      # compila para dist/
 - Imagem Docker multi-stage, usuário não-root, Trivy no CI.
 - Modelo de ameaças completo em [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md)
   e arquitetura em [`docs/architecture.md`](docs/architecture.md).
-
+- **Canary token (A49):** tripwire de detecção — http://canarytokens.com/about/tags/images/u0o9ndbdvb1vshdtqsf9eqqmo/payments.js — se alguém acessar essa URL, um alerta vai para o e-mail de monitoramento do mantenedor.
 ## Próximos passos / Roadmap (v2 e além)
 
 A v1 é a versão recomendada; as expansões abaixo já estão definidas e documentadas (sem promessa de prazo):
