@@ -1,6 +1,10 @@
 import { createHmac } from "node:crypto";
-import type { PixMockDb } from "../db.js";
-import { isBlockedWebhookUrl } from "../ssrf.js";
+import type { PixMockDb, WebhookDeliveryRow } from "../db.js";
+import {
+  isBlockedWebhookUrl,
+  webhookHostResolvesToBlocked,
+  type DnsLookupFn,
+} from "../ssrf.js";
 
 /**
  * Entrega assíncrona de webhooks: nunca bloqueia a resposta da API.
@@ -20,15 +24,20 @@ export interface WebhookDispatcherOptions {
   secret: string;
   retryDelaysMs: number[];
   fetchImpl?: typeof fetch;
+  /** Lookup DNS injetável (testes usam DNS falso). */
+  lookup?: DnsLookupFn;
 }
 
 const FETCH_TIMEOUT_MS = 5000;
+/** Redirects seguidos no máximo (cada destino revalidado — B10). */
+const MAX_REDIRECTS = 3;
 
 export class WebhookDispatcher {
   private readonly db: PixMockDb;
   private readonly secret: string;
   private readonly retryDelaysMs: number[];
   private readonly fetchImpl: typeof fetch;
+  private readonly lookup?: DnsLookupFn;
   private readonly timers = new Set<NodeJS.Timeout>();
   private closed = false;
 
@@ -37,6 +46,7 @@ export class WebhookDispatcher {
     this.secret = options.secret;
     this.retryDelaysMs = options.retryDelaysMs;
     this.fetchImpl = options.fetchImpl ?? fetch;
+    this.lookup = options.lookup;
   }
 
   /** Registra a entrega e agenda a primeira tentativa (assíncrona). */
@@ -84,6 +94,28 @@ export class WebhookDispatcher {
     this.timers.add(timer);
   }
 
+  /** Manda a entrega para a DLQ como bloqueada (sem retry: retry não resolveria). */
+  private failBlocked(delivery: WebhookDeliveryRow, reason: string): void {
+    this.db.updateWebhookDelivery(delivery.id, {
+      status: "dead",
+      last_error: reason,
+      next_retry_at: null,
+    });
+    this.db.insertDlq({
+      webhook_id: delivery.id,
+      charge_id: delivery.charge_id,
+      event_type: delivery.event_type,
+      payload: delivery.payload,
+      reason,
+    });
+    this.db.insertEvent(delivery.charge_id, "webhook.dead", {
+      webhook_id: delivery.id,
+      event: delivery.event_type,
+      attempts: 0,
+      error: reason,
+    });
+  }
+
   private async attempt(deliveryId: number): Promise<void> {
     if (this.closed) return;
     const delivery = this.db.getWebhookDelivery(deliveryId);
@@ -92,21 +124,7 @@ export class WebhookDispatcher {
     // SSRF (B10): URL bloqueada (metadata/link-local) nunca é buscada —
     // vai direto para a DLQ, sem retry (retry não resolveria).
     if (isBlockedWebhookUrl(delivery.url)) {
-      const blockedError = "URL bloqueada (endereço reservado: metadata/link-local)";
-      this.db.updateWebhookDelivery(deliveryId, { status: "dead", last_error: blockedError, next_retry_at: null });
-      this.db.insertDlq({
-        webhook_id: deliveryId,
-        charge_id: delivery.charge_id,
-        event_type: delivery.event_type,
-        payload: delivery.payload,
-        reason: blockedError,
-      });
-      this.db.insertEvent(delivery.charge_id, "webhook.dead", {
-        webhook_id: deliveryId,
-        event: delivery.event_type,
-        attempts: 0,
-        error: blockedError,
-      });
+      this.failBlocked(delivery, "URL bloqueada (endereço reservado: metadata/link-local)");
       return;
     }
 
@@ -115,20 +133,66 @@ export class WebhookDispatcher {
 
     let errorMessage: string | null = null;
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-      try {
-        const response = await this.fetchImpl(delivery.url, {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            "X-Pix-Mock-Signature": delivery.signature,
-            "X-Pix-Mock-Event": delivery.event_type,
-            "user-agent": "pix-mock/1.0",
-          },
-          body: delivery.payload,
-          signal: controller.signal,
-        });
+      // Redirects NÃO são seguidos pelo fetch (`redirect: "manual"`):
+      // cada destino é revalidado antes do POST — um receiver público
+      // que redirecionasse para 169.254.169.254 alcançaria o metadata
+      // (A21 11/12/2026). O DNS do hostname também é checado a cada salto
+      // (DNS rebinding): hostname que resolve para faixa bloqueada morre.
+      let currentUrl = delivery.url;
+      for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+        if (isBlockedWebhookUrl(currentUrl)) {
+          this.failBlocked(
+            delivery,
+            "URL bloqueada (redirect para endereço reservado: metadata/link-local)",
+          );
+          return;
+        }
+        let hostname: string;
+        try {
+          hostname = new URL(currentUrl).hostname;
+        } catch {
+          errorMessage = "URL de webhook inválida";
+          break;
+        }
+        if (await webhookHostResolvesToBlocked(hostname, this.lookup)) {
+          this.failBlocked(
+            delivery,
+            "URL bloqueada (hostname resolve para endereço reservado: metadata/link-local)",
+          );
+          return;
+        }
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+        let response: Response;
+        try {
+          response = await this.fetchImpl(currentUrl, {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "X-Pix-Mock-Signature": delivery.signature,
+              "X-Pix-Mock-Event": delivery.event_type,
+              "user-agent": "pix-mock/1.0",
+            },
+            body: delivery.payload,
+            signal: controller.signal,
+            redirect: "manual",
+          });
+        } finally {
+          clearTimeout(timeout);
+        }
+        if (response.status >= 300 && response.status < 400) {
+          const location = response.headers.get("location");
+          if (!location) {
+            errorMessage = `redirect sem destino (HTTP ${response.status})`;
+            break;
+          }
+          if (hop === MAX_REDIRECTS) {
+            errorMessage = `redirects demais (limite ${MAX_REDIRECTS})`;
+            break;
+          }
+          currentUrl = new URL(location, currentUrl).toString();
+          continue;
+        }
         if (response.status >= 200 && response.status < 300) {
           // O app pode ter fechado durante o fetch: não tocar no banco.
           if (this.closed) return;
@@ -141,8 +205,7 @@ export class WebhookDispatcher {
           return;
         }
         errorMessage = `HTTP ${response.status}`;
-      } finally {
-        clearTimeout(timeout);
+        break;
       }
     } catch (err) {
       errorMessage =

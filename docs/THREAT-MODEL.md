@@ -22,7 +22,7 @@
 | Curioso na mesma rede | O mock roda em `0.0.0.0:3000` sem TLS; alguém na rede lê a chave no tráfego ou chama a API. | Uso pretendido é `localhost`; o README orienta não expor. Em exposição, usar proxy com TLS + autenticação. |
 | Vazamento de segredo no repo | Chave ou segredo commitado por acidente. | `.env.example` com chaves vazias; `.env` no `.gitignore`; Gitleaks com varredura de **histórico completo** no CI (bloqueante); segredo nunca vai para log. |
 | Chave fraca / adivinhável | Chave fixada manualmente como `123456`. | Chave/segredo fixados manualmente precisam ter ao menos 16 caracteres (imposto no boot). Quando não fixados, a chave é `randomBytes(24)` (192 bits) e o segredo `randomBytes(32)` (256 bits). |
-| SSRF via `webhook_url` | O dev (ou quem tem a chave) cadastra uma URL interna (`http://169.254.169.254/...`) e o mock faz POST nela. | **Bloqueio estreito (2026-12-06):** `169.254.0.0/16` (metadata/link-local) e `0.0.0.0/8` são rejeitados na validação do schema E no dispatcher (defesa em profundidade; formas decimais/hex e IPv6 mapeado são normalizadas antes do teste). `localhost` e RFC1918 continuam permitidos por desenho — o mock existe para POSTar em receivers locais do dev. O controle principal continua sendo a chave (não exponha o mock) e o timeout de 5s por tentativa. Não usar o mock com dados de produção. |
+| SSRF via `webhook_url` | O dev (ou quem tem a chave) cadastra uma URL interna (`http://169.254.169.254/...`) e o mock faz POST nela. | **Bloqueio estreito (2026-12-06, ampliado 11/12/2026):** `169.254.0.0/16` (metadata/link-local) e `0.0.0.0/8` são rejeitados na validação do schema E no dispatcher (defesa em profundidade; formas decimais/hex e IPv6 mapeado são normalizadas antes do teste). Desde 11/12/2026: redirects seguidos manualmente com revalidação de cada destino (máx. 3 saltos) e checagem de DNS a cada salto (hostname que resolve para faixa bloqueada morre; falha de DNS = permite, documentado). `localhost` e RFC1918 continuam permitidos por desenho — o mock existe para POSTar em receivers locais do dev. O controle principal continua sendo a chave (não exponha o mock) e o timeout de 5s por tentativa. Não usar o mock com dados de produção. |
 | Webhook forjado | Atacante sem o segredo envia um POST falso ao receptor fingindo ser o mock. | HMAC-SHA256 do corpo com o segredo; o README traz exemplo de verificação no receptor. Assinatura errada = descartar. |
 | Replay de webhook | Atacante reenvia um webhook antigo válido. | Mitigação parcial na v1: o payload inclui `charge_id`, `status` e `created_at`; o receptor deve tratar eventos como idempotentes por `(charge_id, event)`. Timestamp/nonce anti-replay é item de v2. |
 | Injeção de SQL | Entrada maliciosa em `description`, `id` etc. | **Prepared statements em tudo** (`better-sqlite3`); nenhuma concatenação de SQL. Validação Zod antes de qualquer uso. |
@@ -36,6 +36,12 @@
 1. **Sem anti-replay no webhook** — receptor deve ser idempotente.
 2. **Sem TLS nativo** — o mock não termina TLS; use proxy reverso se expor.
 3. **Chave única global** — sem escopos por cliente (v2).
+
+## Correções — passada 3/4, 11/12/2026 (A21)
+
+- **SSRF por redirect — CORRIGIDO:** o `fetch` do dispatcher seguia redirects por padrão; um receiver público que respondesse `302 → http://169.254.169.254/...` alcançaria o metadata sem passar pela checagem literal. Agora `redirect: "manual"` + loop com no máximo 3 saltos, cada destino revalidado por `isBlockedWebhookUrl` antes do POST (teste: redirect para metadata vai para a DLQ sem nenhum fetch no destino; redirect válido é seguido e entrega).
+- **SSRF por DNS rebinding — CORRIGIDO:** hostname que resolvesse para 169.254.169.254 (ou `::ffff:169.254.169.254`) no momento da entrega desviava a checagem literal. Agora `webhookHostResolvesToBlocked()` resolve o hostname a cada salto e bloqueia quando qualquer endereço cai nas faixas proibidas. Falha de DNS = permite (fail-open documentado): receiver local não pode parar por DNS instável; a checagem literal + revalidação de redirects continuam valendo.
+- **Residual:** TOCTOU de DNS entre a checagem e a conexão (um DNS que muda a resposta nesse intervalo) — aceito: exige controle do DNS do receiver, e o mock é ferramenta local do desenvolvedor com chave de API como controle principal.
 
 ## Fora de escopo (não-ameaças para a v1)
 

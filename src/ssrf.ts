@@ -1,3 +1,4 @@
+import { lookup as dnsLookup } from "node:dns/promises";
 import { isIP } from "node:net";
 
 /**
@@ -42,4 +43,51 @@ export function isBlockedWebhookUrl(rawUrl: string): boolean {
     if (a === 0) return true; // 0.0.0.0/8 (este host)
   }
   return false;
+}
+
+export type DnsLookupFn = (
+  hostname: string,
+) => Promise<{ address: string; family: number }[]>;
+
+const defaultLookup: DnsLookupFn = (hostname) => dnsLookup(hostname, { all: true });
+
+/** Um endereço já resolvido é bloqueado quando cai nas faixas proibidas. */
+export function isBlockedResolvedAddress(address: string): boolean {
+  const url = address.includes(":") ? `http://[${address}]/` : `http://${address}/`;
+  return isBlockedWebhookUrl(url);
+}
+
+/**
+ * Checagem de DNS na entrega do webhook (B10, defesa em profundidade —
+ * A21 11/12/2026): o hostname é resolvido e cada endereço é testado
+ * contra as faixas bloqueadas (metadata/link-local, 0/8, inclusive
+ * IPv4-mapeado `::ffff:169.254.169.254`). Sem isso, um hostname
+ * controlado pelo chamador que resolvesse para 169.254.169.254 (DNS
+ * rebinding) desviava a checagem literal da URL.
+ *
+ * Falha de DNS (sem resposta, timeout de 3 s) = permite (fail-open
+ * documentado): o receiver local do desenvolvedor não pode parar por
+ * DNS instável; a checagem literal da URL e a revalidação de redirects
+ * continuam valendo. IP literal nem chega aqui (já coberto).
+ */
+export async function webhookHostResolvesToBlocked(
+  hostname: string,
+  lookup: DnsLookupFn = defaultLookup,
+  dnsTimeoutMs = 3000,
+): Promise<boolean> {
+  if (isIP(hostname) !== 0) return false;
+  let addresses: { address: string; family: number }[];
+  try {
+    const promise = lookup(hostname);
+    promise.catch(() => undefined); // rejeição tardia não vira unhandledRejection
+    addresses = await Promise.race([
+      promise,
+      new Promise<never>((_resolve, reject) =>
+        setTimeout(() => reject(new Error("tempo de resolução DNS esgotado")), dnsTimeoutMs),
+      ),
+    ]);
+  } catch {
+    return false;
+  }
+  return addresses.some(({ address }) => isBlockedResolvedAddress(address));
 }
