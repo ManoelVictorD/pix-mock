@@ -27,20 +27,32 @@ export interface AppConfig {
   rateLimitWindowMs: number;
 }
 
-function parseIntEnv(env: NodeJS.ProcessEnv, name: string, fallback: number): number {
+function parseIntEnv(
+  env: NodeJS.ProcessEnv,
+  name: string,
+  fallback: number,
+  max = 1_000_000_000,
+): number {
   const raw = env[name];
   if (raw === undefined || raw === "") return fallback;
-  const parsed = Number.parseInt(raw, 10);
-  if (Number.isNaN(parsed) || parsed <= 0) {
+  // Estrito: "3000abc" ou "3.5" não viram número em silêncio (A10).
+  if (!/^\d+$/.test(raw.trim())) {
     throw new Error(`Variável ${name} inválida: "${raw}" (esperado inteiro positivo)`);
+  }
+  const parsed = Number(raw.trim());
+  if (!Number.isSafeInteger(parsed) || parsed <= 0 || parsed > max) {
+    throw new Error(`Variável ${name} fora da faixa permitida: "${raw}"`);
   }
   return parsed;
 }
 
 function parseDelaysEnv(raw: string | undefined, fallback: number[]): number[] {
   if (!raw) return fallback;
-  const delays = raw.split(",").map((part) => Number.parseInt(part.trim(), 10));
-  if (delays.some((d) => Number.isNaN(d) || d < 0)) {
+  const delays = raw.split(",").map((part) => Number(part.trim()));
+  if (
+    delays.length > 10 ||
+    delays.some((d) => !Number.isSafeInteger(d) || d < 0 || d > 3_600_000)
+  ) {
     throw new Error(`PIX_MOCK_WEBHOOK_RETRY_DELAYS_MS inválido: "${raw}"`);
   }
   return delays;
@@ -58,8 +70,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const apiKey = apiKeyFromEnv ?? randomBytes(24).toString("hex");
   const webhookSecret = secretFromEnv ?? randomBytes(32).toString("hex");
   return {
-    port: parseIntEnv(env, "PORT", 3000),
-    host: env.HOST ?? "0.0.0.0",
+    port: parseIntEnv(env, "PORT", 3000, 65535),
+    // Mock local: escuta só em loopback por padrão (A6). Expor na rede
+    // exige HOST=0.0.0.0 explícito.
+    host: env.HOST ?? "127.0.0.1",
     apiKey,
     apiKeyGenerated: apiKeyFromEnv === undefined,
     webhookSecret,
@@ -75,7 +89,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       env.PIX_MOCK_WEBHOOK_RETRY_DELAYS_MS,
       [1000, 5000, 25000],
     ),
-    rateLimitMax: parseIntEnv(env, "PIX_MOCK_RATE_LIMIT_MAX", 60),
-    rateLimitWindowMs: parseIntEnv(env, "PIX_MOCK_RATE_LIMIT_WINDOW_MS", 60_000),
+    rateLimitMax: parseIntEnv(env, "PIX_MOCK_RATE_LIMIT_MAX", 60, 100_000),
+    rateLimitWindowMs: parseIntEnv(env, "PIX_MOCK_RATE_LIMIT_WINDOW_MS", 60_000, 3_600_000),
   };
 }

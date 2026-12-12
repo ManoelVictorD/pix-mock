@@ -64,6 +64,17 @@ export class WebhookDispatcher {
     return delivery.id;
   }
 
+  /** Retoma entregas pending persistidas (restart do processo). */
+  resumePending(limit = 200): number {
+    const pending = this.db.listWebhookDeliveries(undefined, "pending", limit);
+    for (const delivery of pending) {
+      const next = delivery.next_retry_at ? Date.parse(delivery.next_retry_at) : NaN;
+      const delay = Number.isNaN(next) ? 0 : Math.min(Math.max(next - Date.now(), 0), 60_000);
+      this.scheduleAttempt(delivery.id, delay);
+    }
+    return pending.length;
+  }
+
   /** Reenvio manual: zera as tentativas e agenda uma tentativa imediata. */
   retryNow(deliveryId: number): boolean {
     const delivery = this.db.getWebhookDelivery(deliveryId);
@@ -139,6 +150,7 @@ export class WebhookDispatcher {
       // (A21 11/12/2026). O DNS do hostname também é checado a cada salto
       // (DNS rebinding): hostname que resolve para faixa bloqueada morre.
       let currentUrl = delivery.url;
+      const originalOrigin = new URL(delivery.url).origin;
       for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
         if (isBlockedWebhookUrl(currentUrl)) {
           this.failBlocked(
@@ -165,11 +177,14 @@ export class WebhookDispatcher {
         const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
         let response: Response;
         try {
+          // Assinatura HMAC só para a origem original: redirect para
+          // outra origem não recebe a assinatura (A6).
+          const sameOrigin = new URL(currentUrl).origin === originalOrigin;
           response = await this.fetchImpl(currentUrl, {
             method: "POST",
             headers: {
               "content-type": "application/json",
-              "X-Pix-Mock-Signature": delivery.signature,
+              ...(sameOrigin ? { "X-Pix-Mock-Signature": delivery.signature } : {}),
               "X-Pix-Mock-Event": delivery.event_type,
               "user-agent": "pix-mock/1.0",
             },

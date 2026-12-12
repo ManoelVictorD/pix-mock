@@ -10,7 +10,8 @@ import {
 } from "fastify-type-provider-zod";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, lstatSync, mkdirSync, openSync, writeFileSync } from "node:fs";
+import { timingSafeEqual } from "node:crypto";
 import { loadConfig, type AppConfig } from "./config.js";
 import { PixMockDb } from "./db.js";
 import { ApiError } from "./errors.js";
@@ -47,6 +48,8 @@ export function buildApp(options: BuildAppOptions = {}): BuiltApp {
     fetchImpl: options.fetchImpl,
   });
   const ctx = createContext(config, db, dispatcher);
+  // Entregas pending de um boot anterior retomam (restart não perde webhook).
+  dispatcher.resumePending();
 
   // Limite de payload + timeouts (DoS por payload gigante / conexão lenta).
   const app = Fastify({ logger: false, bodyLimit: 256 * 1024, connectionTimeout: 30_000, requestTimeout: 30_000 }).withTypeProvider<ZodTypeProvider>();
@@ -133,7 +136,9 @@ export function buildApp(options: BuildAppOptions = {}): BuiltApp {
     if (!request.url.startsWith("/v1/")) return;
     if (request.url === "/v1/health" || request.url.startsWith("/v1/health?")) return;
     const apiKey = request.headers["x-api-key"];
-    if (typeof apiKey !== "string" || apiKey !== config.apiKey) {
+    const presented = typeof apiKey === "string" ? Buffer.from(apiKey) : Buffer.alloc(0);
+    const expected = Buffer.from(config.apiKey);
+    if (presented.length !== expected.length || !timingSafeEqual(presented, expected)) {
       throw ApiError.unauthorized();
     }
   });
@@ -203,7 +208,22 @@ async function main(): Promise<void> {
     const keyDir = config.dbPath === ":memory:" ? "./data" : dirname(config.dbPath);
     mkdirSync(keyDir, { recursive: true });
     const keyPath = join(keyDir, "api-key.txt");
-    writeFileSync(keyPath, `${config.apiKey}\n`, { mode: 0o600 });
+    // Sem seguir symlink e com 0600 garantido mesmo se o arquivo já
+    // existia com modo largo (A6).
+    try {
+      if (lstatSync(keyPath).isSymbolicLink()) {
+        throw new Error(`${keyPath} é symlink — recusando gravar a chave`);
+      }
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+    }
+    const fd = openSync(keyPath, "w", 0o600);
+    try {
+      writeFileSync(fd, `${config.apiKey}\n`);
+    } finally {
+      closeSync(fd);
+    }
+    chmodSync(keyPath, 0o600);
     console.info(
       `[pix-mock] X-Api-Key gerada neste boot e gravada em ${keyPath} (modo 0600). Defina PIX_MOCK_API_KEY para fixá-la.`,
     );

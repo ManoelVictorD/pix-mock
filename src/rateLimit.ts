@@ -18,6 +18,12 @@ export class RateLimiter {
   ) {}
 
   check(key: string, now = Date.now()): number {
+    // Evicção: janelas vencidas saem do mapa (IPs rotativos não vazam memória).
+    if (this.hits.size > 10_000) {
+      for (const [k, v] of this.hits) {
+        if (now - v.windowStart >= this.windowMs) this.hits.delete(k);
+      }
+    }
     const entry = this.hits.get(key);
     if (!entry || now - entry.windowStart >= this.windowMs) {
       this.hits.set(key, { count: 1, windowStart: now });

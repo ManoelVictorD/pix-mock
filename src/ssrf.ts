@@ -15,6 +15,30 @@ import { isIP } from "node:net";
  * canônico), então `isIP` enxerga o endereço real mesmo com truques de
  * encoding. IPv6 mapeado (::ffff:a.b.c.d) é desempacotado antes do teste.
  */
+function expandIpv6(host: string): number[] | null {
+  let h = host.toLowerCase();
+  // IPv4 pontilhado no fim (::ffff:169.254.169.254) vira dois grupos hex.
+  const v4 = h.match(/(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if (v4) {
+    const o = v4.slice(1).map(Number);
+    if (o.some((n) => n > 255)) return null;
+    h = h.slice(0, v4.index) + ((o[0] << 8) | o[1]).toString(16) + ":" + ((o[2] << 8) | o[3]).toString(16);
+  }
+  const halves = h.split("::");
+  if (halves.length > 2) return null;
+  const left = halves[0] ? halves[0].split(":") : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  if (halves.length === 1 && left.length !== 8) return null;
+  if (left.length + right.length > 8) return null;
+  const groups = [...left, ...Array(8 - left.length - right.length).fill("0"), ...right];
+  const nums = groups.map((g) => Number.parseInt(g, 16));
+  return nums.some((n) => Number.isNaN(n) || n > 0xffff) ? null : nums;
+}
+
+function isBlockedIpv4(a: number, b: number): boolean {
+  return (a === 169 && b === 254) || a === 0; // link-local/metadata, 0.0.0.0/8
+}
+
 export function isBlockedWebhookUrl(rawUrl: string): boolean {
   let host: string;
   try {
@@ -23,24 +47,27 @@ export function isBlockedWebhookUrl(rawUrl: string): boolean {
     return true; // URL inválida: falha fechada.
   }
   if (host.startsWith("[") && host.endsWith("]")) host = host.slice(1, -1);
-  if (host.startsWith("::ffff:")) {
-    const rest = host.slice("::ffff:".length);
-    if (rest.includes(":")) {
-      // Forma canônica comprimida ::ffff:a9fe:a9fe — cada grupo hex são 2 bytes.
-      const parts = rest.split(":");
-      const bytes = parts.flatMap((p) => {
-        const n = Number.parseInt(p, 16);
-        return [n >> 8, n & 0xff];
-      });
-      host = bytes.join(".");
-    } else {
-      host = rest; // já é IPv4 pontilhado (::ffff:169.254.169.254)
-    }
-  }
   if (isIP(host) === 4) {
     const [a, b] = host.split(".").map(Number);
-    if (a === 169 && b === 254) return true; // link-local / metadata
-    if (a === 0) return true; // 0.0.0.0/8 (este host)
+    return isBlockedIpv4(a, b);
+  }
+  if (isIP(host) === 6) {
+    const g = expandIpv6(host);
+    if (!g) return true;
+    // ::/128 (não especificado) bloqueado; ::1 é localhost, permitido
+    // por desenho (receiver local do desenvolvedor).
+    if (g.every((n) => n === 0)) return true;
+    if ((g[0] & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
+    if ((g[0] & 0xfe00) === 0xfc00) return true; // fc00::/7 unique-local (inclui fd00:ec2::254)
+    // Formas traduzidas com IPv4 embutido nos últimos 32 bits:
+    // ::ffff:0:0/96 (mapeado), ::ffff:0:xxxx (traduzido), 64:ff9b::/96 e
+    // 64:ff9b:1::/48 (NAT64) — o IPv4 embutido passa pelo mesmo teste.
+    const embedded =
+      (g.slice(0, 5).every((n) => n === 0) && g[5] === 0xffff) ||
+      (g.slice(0, 4).every((n) => n === 0) && g[4] === 0xffff && g[5] === 0) ||
+      (g[0] === 0x64 && g[1] === 0xff9b && g.slice(2, 6).every((n) => n === 0)) ||
+      (g[0] === 0x64 && g[1] === 0xff9b && g[2] === 1);
+    if (embedded) return isBlockedIpv4(g[6] >> 8, g[6] & 0xff);
   }
   return false;
 }

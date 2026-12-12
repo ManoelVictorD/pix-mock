@@ -39,7 +39,26 @@ function dispatchIfConfigured(deps: ChargeServiceDeps, charge: ChargeRow, event:
 }
 
 export function createCharge(deps: ChargeServiceDeps, input: CreateChargeInput): ChargeRow {
-  const txid = deps.nextTxid();
+  // Seed determinístico + banco persistente: após restart o contador
+  // recomeça e o txid colide. Tenta o próximo até achar um livre.
+  for (let attempt = 0; attempt < 1000; attempt++) {
+    const txid = deps.nextTxid();
+    if (deps.db.getCharge(txid)) continue;
+    try {
+      return insertCharge(deps, input, txid);
+    } catch (err) {
+      if (err instanceof Error && /UNIQUE|constraint/i.test(err.message)) continue;
+      throw err;
+    }
+  }
+  throw ApiError.conflict("Não foi possível gerar um txid livre");
+}
+
+function insertCharge(
+  deps: ChargeServiceDeps,
+  input: CreateChargeInput,
+  txid: string,
+): ChargeRow {
   const brcode = buildBrCode({
     pixKey: deps.config.pixKey,
     receiverName: deps.config.receiverName,
@@ -82,6 +101,14 @@ export function simulatePay(
     throw ApiError.conflict(
       `Cobrança ${charge.id} não pode ser paga: status atual é ${charge.status}`,
     );
+  }
+  // Vencida não é pagável: expira de verdade antes de recusar (A22).
+  if (Date.parse(charge.expires_at) <= Date.now()) {
+    deps.db.updateCharge(chargeId, { status: "expired" });
+    deps.db.insertEvent(chargeId, "charge.expired", {});
+    const expired = deps.db.getCharge(chargeId);
+    if (expired) dispatchIfConfigured(deps, expired, "charge.expired");
+    throw ApiError.conflict(`Cobrança ${charge.id} vencida — não pode ser paga`);
   }
   const amount = amountCents ?? charge.amount_cents;
   if (amount > charge.amount_cents) {

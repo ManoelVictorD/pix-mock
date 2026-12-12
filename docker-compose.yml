@@ -3,7 +3,7 @@ services:
     build: .
     container_name: pix-mock
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       # Fixe a chave e o segredo aqui (ou num .env) para não mudarem a cada boot.
       # PIX_MOCK_API_KEY: troque-por-uma-chave-forte
