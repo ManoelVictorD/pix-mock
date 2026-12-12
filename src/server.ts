@@ -10,7 +10,7 @@ import {
 } from "fastify-type-provider-zod";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chmodSync, closeSync, lstatSync, mkdirSync, openSync, writeFileSync } from "node:fs";
+import { closeSync, constants, fchmodSync, mkdirSync, openSync, writeFileSync } from "node:fs";
 import { timingSafeEqual } from "node:crypto";
 import { loadConfig, type AppConfig } from "./config.js";
 import { PixMockDb } from "./db.js";
@@ -210,20 +210,20 @@ async function main(): Promise<void> {
     const keyPath = join(keyDir, "api-key.txt");
     // Sem seguir symlink e com 0600 garantido mesmo se o arquivo já
     // existia com modo largo (A6).
+    // O_NOFOLLOW: symlink no caminho faz o open falhar (ELOOP), sem
+    // janela check-then-use; fchmod no fd garante 0600 mesmo se o
+    // arquivo já existia com modo largo.
+    const fd = openSync(
+      keyPath,
+      constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW,
+      0o600,
+    );
     try {
-      if (lstatSync(keyPath).isSymbolicLink()) {
-        throw new Error(`${keyPath} é symlink — recusando gravar a chave`);
-      }
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
-    }
-    const fd = openSync(keyPath, "w", 0o600);
-    try {
+      fchmodSync(fd, 0o600);
       writeFileSync(fd, `${config.apiKey}\n`);
     } finally {
       closeSync(fd);
     }
-    chmodSync(keyPath, 0o600);
     console.info(
       `[pix-mock] X-Api-Key gerada neste boot e gravada em ${keyPath} (modo 0600). Defina PIX_MOCK_API_KEY para fixá-la.`,
     );
