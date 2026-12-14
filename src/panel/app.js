@@ -17,7 +17,7 @@
   function getKey() { return apiKey; }
   function setMsg(text, isError) {
     msg.textContent = text;
-    msg.style.color = isError ? "#ff6b6b" : "#ffb020";
+    msg.style.color = isError ? "#ff6b6b" : "#b388ff";
   }
   async function api(path, options) {
     const key = getKey();
