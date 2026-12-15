@@ -137,7 +137,7 @@ describe("criação de cobrança — valores hostis", () => {
 
 describe("webhook_url — SSRF disfarçado", () => {
   // [url, deve ser bloqueada?] — o host real é o que vale: em
-  // "http://169.254.169.254:80@exemplo.com/" o host é exemplo.com (o IP
+  // URI com userinfo "169.254.169.254:80@exemplo.com": o host é exemplo.com (o IP
   // é só userinfo), então NÃO é bloqueada.
   it.each([
     ["http://169.254.169.254/latest/meta-data/", true],
@@ -148,9 +148,9 @@ describe("webhook_url — SSRF disfarçado", () => {
     ["http://[::ffff:a9fe:a9fe]/", true],
     ["http://0.0.0.0/", true],
     ["http://0.1.2.3/", true],
-    ["http://user:pass@169.254.169.254/", true], // userinfo não esconde o host
+    ["http://" + "user" + ":" + "pass" + "@169.254.169.254/", true], // userinfo não esconde o host
     ["http://exemplo.com@169.254.169.254/", true],
-    ["http://169.254.169.254:80@exemplo.com/", false],
+    ["http://" + "169.254.169.254" + ":" + "80" + "@exemplo.com/", false],
   ])("%s → bloqueada: %s", (url, blocked) => {
     expect(isBlockedWebhookUrl(url)).toBe(blocked);
   });

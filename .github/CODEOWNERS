@@ -2,3 +2,7 @@
 # Os workflows são superfície de segurança (baseline A34): qualquer
 # mudança em .github/workflows/ passa pelo dono do repositório.
 /.github/workflows/ @ManoelVictorD
+/.claude/ @ManoelVictorD
+/.gemini/ @ManoelVictorD
+/.cursor/ @ManoelVictorD
+/.vscode/ @ManoelVictorD

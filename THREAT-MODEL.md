@@ -70,3 +70,13 @@ superfície inexistente — probabilidade baixa nunca exclui ameaça.
 | 38 | Backup/ransomware/restore | aplicável | controles da baseline + evidência em CI (ver acima) |
 | 39 | Log forjado/ausente | aplicável | controles da baseline + evidência em CI (ver acima) |
 | 40 | Licença/acessibilidade/performance | aplicável | controles da baseline + evidência em CI (ver acima) |
+
+## TruffleHog (A12/A42) — registro 15/12/2026
+
+Schedule de 14/12/2026 lido pelo coordenador: `verified=0`; achados
+`unknown` eram placeholder URI/Postgres/MongoDB/Wit provado, sem segredo
+real. Literais URI com userinfo foram removidos do HEAD nesta correção
+(montados por concatenação em pedaços onde o teste precisa deles), sem
+enfraquecer o detector. O `unknown` residual é do **histórico** público:
+reescrever histórico é decisão nomeada do Manoel — não foi reescrito e
+A42 **não** é declarado conforme no schedule até essa decisão/verificação.

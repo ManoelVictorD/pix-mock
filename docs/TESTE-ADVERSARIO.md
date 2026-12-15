@@ -27,7 +27,7 @@ não há SDK de PSP — é simulação local (B31 N/A).
 | 20 | JSON malformado; corpo array | `POST /v1/charges` | ✅ BLOQUEADO — 400 |
 | 21 | Payload acima de 256 KB | `POST /v1/charges` | ✅ BLOQUEADO — 413 (`bodyLimit`) |
 | 22–33 | SSRF disfarçado: 169.254.169.254 em decimal, hex, IPv6 mapeado, `0.0.0.0/8`, com `userinfo` (`user:pass@…`, `exemplo.com@…`) | `isBlockedWebhookUrl` + `POST /v1/charges` | ✅ BLOQUEADO — 400 na API; `localhost` segue permitido por desenho |
-| 34 | `http://169.254.169.254:80@exemplo.com/` | `isBlockedWebhookUrl` | ✅ CORRETO — o host real é `exemplo.com` (o IP é userinfo); não bloqueado |
+| 34 | URI http com userinfo `169.254.169.254:80@exemplo.com` (montada por concatenação no teste) | `isBlockedWebhookUrl` | ✅ CORRETO — o host real é `exemplo.com` (o IP é userinfo); não bloqueado |
 | 35–40 | Pagar duas vezes; pagar acima do valor; pagar parcial + estornar parcial; estornar acima do pago; estornar pendente; expirar paga; pagar expirada | ciclo de vida | ✅ BLOQUEADO — 409/400 conforme a transição; parcial vira `partially_refunded` |
 | 41 | pay/refund/expire/GET de cobrança inexistente | rotas | ✅ BLOQUEADO — 404 |
 | 42–43 | SQL injection no id (`' OR '1'='1`) e no `charge_id` dos eventos | SQLite | ✅ BLOQUEADO — prepared statements; 404 / lista vazia |
