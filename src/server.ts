@@ -25,6 +25,8 @@ export interface BuildAppOptions {
   /** Banco em memória quando true (testes); senão usa config.dbPath. */
   inMemoryDb?: boolean;
   fetchImpl?: typeof fetch;
+  /** Lookup DNS injetável do dispatcher (testes anti-SSRF). */
+  dnsLookup?: import("./ssrf.js").DnsLookupFn;
   /** Desativa o rate limit (testes de API que fazem muitas chamadas). */
   disableRateLimit?: boolean;
 }
@@ -46,6 +48,8 @@ export function buildApp(options: BuildAppOptions = {}): BuiltApp {
     secret: config.webhookSecret,
     retryDelaysMs: config.webhookRetryDelaysMs,
     fetchImpl: options.fetchImpl,
+    lookup: options.dnsLookup,
+    ssrfPolicy: { allowlist: config.webhookAllowlist, strict: config.webhookStrictSsrf },
   });
   const ctx = createContext(config, db, dispatcher);
   // Entregas pending de um boot anterior retomam (restart não perde webhook).

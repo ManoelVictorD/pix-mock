@@ -13,7 +13,7 @@ nomeado com dono e prazo. Camada com GAP não é conformidade declarada.
 | Contrato/API | evidência | schema/validação de entrada testados na suíte |
 | Sistema | evidência | fluxo completo exercitado pela suíte |
 | E2E/UI | GAP | aplicável sem evidência automatizada — dono Pôti, prazo 2026-12-21, re-verificação na auditoria seguinte (regra 23) |
-| Acessibilidade | GAP | aplicável sem evidência automatizada — dono Pôti, prazo 2026-12-21, re-verificação na auditoria seguinte (regra 23) |
+| Acessibilidade | evidência | painel: labels associados, lang pt-BR, aria-live, campo password — teste estrutural em tests/ssrf-elevacao.test.ts (16/12/2026); contraste/layout seguem no console-check |
 | Visual/regressão | evidência | snapshot/screenshot na suíte |
 | Performance | evidência | orçamento/benchmark medido |
 | Carga | evidência | teste de carga no repo |
@@ -47,4 +47,4 @@ nomeado com dono e prazo. Camada com GAP não é conformidade declarada.
 | Conformidade LGPD | evidência | THREAT-MODEL + minimização (B7/catálogo linha 29) |
 | Firmware/HIL | N/A | sem firmware/hardware |
 
-GAPs abertos nesta data: E2E/UI, Acessibilidade, Pentest, Mutação, Dispositivo, Responsivo, Migração/dados, i18n.
+Elevação 16/12/2026: coverage com threshold (85/82/90/90), mutação Stryker no núcleo anti-SSRF (score medido 67,58 em 16/12/2026; break 65 ratchet), painel sem innerHTML, anti-SSRF completo (allowlist/estrito/fail-closed). GAPs restantes nomeados: E2E/UI, Pentest, Dispositivo, Responsivo, Migração/dados, i18n.

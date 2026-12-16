@@ -1,9 +1,11 @@
 import { createHmac } from "node:crypto";
 import type { PixMockDb, WebhookDeliveryRow } from "../db.js";
 import {
+  isAllowlistedWebhookUrl,
   isBlockedWebhookUrl,
-  webhookHostResolvesToBlocked,
+  webhookHostVerdict,
   type DnsLookupFn,
+  type WebhookSsrfPolicy,
 } from "../ssrf.js";
 
 /**
@@ -26,9 +28,13 @@ export interface WebhookDispatcherOptions {
   fetchImpl?: typeof fetch;
   /** Lookup DNS injetável (testes usam DNS falso). */
   lookup?: DnsLookupFn;
+  /** Política anti-SSRF (allowlist/modo estrito) aplicada a cada salto. */
+  ssrfPolicy?: WebhookSsrfPolicy;
 }
 
 const FETCH_TIMEOUT_MS = 5000;
+/** Teto total da tentativa (todos os saltos): redirect lento não segura. */
+const ATTEMPT_DEADLINE_MS = 12_000;
 /** Redirects seguidos no máximo (cada destino revalidado — B10). */
 const MAX_REDIRECTS = 3;
 
@@ -38,6 +44,7 @@ export class WebhookDispatcher {
   private readonly retryDelaysMs: number[];
   private readonly fetchImpl: typeof fetch;
   private readonly lookup?: DnsLookupFn;
+  private readonly ssrfPolicy: WebhookSsrfPolicy;
   private readonly timers = new Set<NodeJS.Timeout>();
   private closed = false;
 
@@ -47,6 +54,7 @@ export class WebhookDispatcher {
     this.retryDelaysMs = options.retryDelaysMs;
     this.fetchImpl = options.fetchImpl ?? fetch;
     this.lookup = options.lookup;
+    this.ssrfPolicy = options.ssrfPolicy ?? {};
   }
 
   /** Registra a entrega e agenda a primeira tentativa (assíncrona). */
@@ -134,8 +142,8 @@ export class WebhookDispatcher {
 
     // SSRF (B10): URL bloqueada (metadata/link-local) nunca é buscada —
     // vai direto para a DLQ, sem retry (retry não resolveria).
-    if (isBlockedWebhookUrl(delivery.url)) {
-      this.failBlocked(delivery, "URL bloqueada (endereço reservado: metadata/link-local)");
+    if (isBlockedWebhookUrl(delivery.url, this.ssrfPolicy)) {
+      this.failBlocked(delivery, "URL bloqueada (política anti-SSRF: reservado/allowlist/estrito)");
       return;
     }
 
@@ -151,8 +159,10 @@ export class WebhookDispatcher {
       // (DNS rebinding): hostname que resolve para faixa bloqueada morre.
       let currentUrl = delivery.url;
       const originalOrigin = new URL(delivery.url).origin;
+      const originalProtocol = new URL(delivery.url).protocol;
+      const deadline = Date.now() + ATTEMPT_DEADLINE_MS;
       for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-        if (isBlockedWebhookUrl(currentUrl)) {
+        if (isBlockedWebhookUrl(currentUrl, this.ssrfPolicy)) {
           this.failBlocked(
             delivery,
             "URL bloqueada (redirect para endereço reservado: metadata/link-local)",
@@ -166,15 +176,33 @@ export class WebhookDispatcher {
           errorMessage = "URL de webhook inválida";
           break;
         }
-        if (await webhookHostResolvesToBlocked(hostname, this.lookup)) {
+        const allowlisted = isAllowlistedWebhookUrl(currentUrl, this.ssrfPolicy.allowlist ?? []);
+        const verdict = await webhookHostVerdict(
+          hostname, this.lookup, 3000, this.ssrfPolicy, allowlisted,
+        );
+        if (verdict === "blocked") {
           this.failBlocked(
             delivery,
             "URL bloqueada (hostname resolve para endereço reservado: metadata/link-local)",
           );
           return;
         }
+        if (verdict === "unresolved") {
+          // Fail-closed retentável: sem resolução confiável não há fetch
+          // (DNS instável não vira passe livre para rebinding).
+          errorMessage = "DNS do webhook não resolveu (fail-closed anti-SSRF)";
+          break;
+        }
+        const remainingMs = deadline - Date.now();
+        if (remainingMs <= 0) {
+          errorMessage = "timeout total da tentativa de webhook (12s)";
+          break;
+        }
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+        const timeout = setTimeout(
+          () => controller.abort(),
+          Math.min(FETCH_TIMEOUT_MS, remainingMs),
+        );
         let response: Response;
         try {
           // Assinatura HMAC só para a origem original: redirect para
@@ -195,6 +223,9 @@ export class WebhookDispatcher {
         } finally {
           clearTimeout(timeout);
         }
+        // Corpo da resposta nunca é lido: cancelar libera o socket e
+        // impede receiver lento de segurar a conexão (slow-loris).
+        await response.body?.cancel().catch(() => undefined);
         if (response.status >= 300 && response.status < 400) {
           const location = response.headers.get("location");
           if (!location) {
@@ -205,7 +236,14 @@ export class WebhookDispatcher {
             errorMessage = `redirects demais (limite ${MAX_REDIRECTS})`;
             break;
           }
-          currentUrl = new URL(location, currentUrl).toString();
+          const nextUrl = new URL(location, currentUrl);
+          // Downgrade https->http nunca: payload/assinatura não descem
+          // para canal em claro por redirect do receiver.
+          if (originalProtocol === "https:" && nextUrl.protocol !== "https:") {
+            this.failBlocked(delivery, "URL bloqueada (redirect com downgrade https->http)");
+            return;
+          }
+          currentUrl = nextUrl.toString();
           continue;
         }
         if (response.status >= 200 && response.status < 300) {

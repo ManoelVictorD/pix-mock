@@ -26,6 +26,8 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - name: Coverage com threshold (elevação 16/12/2026)
+        run: npm run test:coverage
 
   audit:
     name: npm audit

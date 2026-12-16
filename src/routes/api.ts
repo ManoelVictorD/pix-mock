@@ -18,6 +18,7 @@ import {
 import { createCharge, expireCharge, simulatePay, simulateRefund } from "../services/charges.js";
 import type { WebhookDispatcher } from "../services/dispatcher.js";
 import type { AppConfig } from "../config.js";
+import { isBlockedWebhookUrl } from "../ssrf.js";
 import { createTxidGenerator } from "../seed.js";
 import type { ChargeRow } from "../db.js";
 
@@ -103,6 +104,19 @@ export const apiRoutes: FastifyPluginAsync<
       response: { 201: ChargeSchema },
     },
   }, async (request, reply) => {
+    // Política anti-SSRF configurada (allowlist/estrito) vale já na
+    // criação — o schema estático cobre só as faixas sempre bloqueadas.
+    if (
+      request.body.webhook_url &&
+      isBlockedWebhookUrl(request.body.webhook_url, {
+        allowlist: ctx.config.webhookAllowlist,
+        strict: ctx.config.webhookStrictSsrf,
+      })
+    ) {
+      throw ApiError.badRequest(
+        "webhook_url fora da política anti-SSRF (allowlist/modo estrito/reservado)",
+      );
+    }
     const charge = createCharge(ctx, request.body);
     return reply.code(201).send(toChargeResponse(charge, ""));
   });

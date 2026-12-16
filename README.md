@@ -159,10 +159,12 @@ PIX_MOCK_SEED=meu-cenario docker compose up
 | `PIX_MOCK_WEBHOOK_RETRY_DELAYS_MS` | `1000,5000,25000` | Backoff entre tentativas |
 | `PIX_MOCK_RATE_LIMIT_MAX` | `60` | Requisições por janela no `POST /v1/charges` |
 | `PIX_MOCK_RATE_LIMIT_WINDOW_MS` | `60000` | Janela do rate limit (ms) |
+| `PIX_MOCK_WEBHOOK_ALLOWLIST` | *(vazia)* | Allowlist de destinos de webhook (`host,*.dominio,host:porta`); preenchida, só ela passa |
+| `PIX_MOCK_WEBHOOK_STRICT_SSRF` | `0` | `1` bloqueia loopback/RFC1918 salvo allowlist (exposição além do local) |
 
 ## Stack
 
-Node 20 + TypeScript · Fastify v5 · Zod v4 (`fastify-type-provider-zod`) ·
+Node ≥ 24.24 + TypeScript · Fastify v5 · Zod v4 (`fastify-type-provider-zod`) ·
 SQLite (`better-sqlite3`) · `qrcode` · Vitest + `light-my-request` (inject) ·
 Docker + Docker Compose · GitHub Actions (lint + testes + build da imagem +
 Trivy + Gitleaks).
@@ -172,7 +174,9 @@ Trivy + Gitleaks).
 ```bash
 npm install
 npm run dev        # servidor com reload (tsx)
-npm test           # 63 testes (Vitest)
+npm test           # suíte completa (Vitest)
+npm run test:coverage  # coverage com threshold travado
+npm run test:mutation  # mutação (Stryker) no núcleo anti-SSRF
 npm run lint       # ESLint
 npm run typecheck  # tsc --noEmit
 npm run build      # compila para dist/
@@ -186,6 +190,7 @@ npm run build      # compila para dist/
 - Segredos só por ambiente; `.env.example` com chaves vazias; Gitleaks com
   varredura de histórico completo no CI.
 - Logs só com metadados — o corpo do webhook nunca vai para log.
+- Anti-SSRF completo no webhook: esquema http/https, sem credencial embutida, metadata/link-local/CGNAT/multicast/reservados bloqueados, DNS fail-closed por salto, redirect revalidado sem downgrade https→http, allowlist e modo estrito configuráveis. Painel: chave só em memória, renderização sem `innerHTML`.
 - Imagem Docker multi-stage, usuário não-root, Trivy no CI.
 - Modelo de ameaças completo em [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md)
   e arquitetura em [`docs/architecture.md`](docs/architecture.md).

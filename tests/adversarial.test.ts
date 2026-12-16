@@ -136,9 +136,9 @@ describe("criação de cobrança — valores hostis", () => {
 });
 
 describe("webhook_url — SSRF disfarçado", () => {
-  // [url, deve ser bloqueada?] — o host real é o que vale: em
-  // URI com userinfo "169.254.169.254:80@exemplo.com": o host é exemplo.com (o IP
-  // é só userinfo), então NÃO é bloqueada.
+  // [url, deve ser bloqueada?] — host real vale E credencial embutida
+  // (userinfo) é bloqueada sempre desde 16/12/2026: vaza para o receiver
+  // e disfarça o destino. "169.254.169.254:80@exemplo.com" agora bloqueia.
   it.each([
     ["http://169.254.169.254/latest/meta-data/", true],
     ["http://169.254.1.2/", true],
@@ -150,7 +150,7 @@ describe("webhook_url — SSRF disfarçado", () => {
     ["http://0.1.2.3/", true],
     ["http://" + "user" + ":" + "pass" + "@169.254.169.254/", true], // userinfo não esconde o host
     ["http://exemplo.com@169.254.169.254/", true],
-    ["http://" + "169.254.169.254" + ":" + "80" + "@exemplo.com/", false],
+    ["http://" + "169.254.169.254" + ":" + "80" + "@exemplo.com/", true], // userinfo bloqueado
   ])("%s → bloqueada: %s", (url, blocked) => {
     expect(isBlockedWebhookUrl(url)).toBe(blocked);
   });

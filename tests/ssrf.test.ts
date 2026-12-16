@@ -265,11 +265,11 @@ describe("webhookHostResolvesToBlocked (unidade)", () => {
     expect(await webhookHostResolvesToBlocked("localhost", toLocal)).toBe(false);
   });
 
-  it("falha de DNS permite (fail-open documentado)", async () => {
+  it("falha de DNS bloqueia (fail-closed, elevação 16/12/2026)", async () => {
     const failing = async (): Promise<{ address: string; family: number }[]> => {
       throw new Error("ENOTFOUND");
     };
-    expect(await webhookHostResolvesToBlocked("recebedor.exemplo.com", failing)).toBe(false);
+    expect(await webhookHostResolvesToBlocked("recebedor.exemplo.com", failing)).toBe(true);
   });
 
   it("isBlockedResolvedAddress cobre literal e mapeado", () => {

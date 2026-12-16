@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { parseWebhookAllowlist } from "./ssrf.js";
 
 /**
  * Configuração por variáveis de ambiente. Falha fechada: nada obrigatório
@@ -25,6 +26,10 @@ export interface AppConfig {
   /** Rate limit do POST /v1/charges: requisições por janela. */
   rateLimitMax: number;
   rateLimitWindowMs: number;
+  /** Allowlist de destinos de webhook (vazia = qualquer destino não-reservado). */
+  webhookAllowlist: string[];
+  /** Modo estrito anti-SSRF: bloqueia loopback/RFC1918 salvo allowlist. */
+  webhookStrictSsrf: boolean;
 }
 
 function parseIntEnv(
@@ -56,6 +61,13 @@ function parseDelaysEnv(raw: string | undefined, fallback: number[]): number[] {
     throw new Error(`PIX_MOCK_WEBHOOK_RETRY_DELAYS_MS inválido: "${raw}"`);
   }
   return delays;
+}
+
+function parseBoolEnv(env: NodeJS.ProcessEnv, name: string): boolean {
+  const raw = env[name]?.trim().toLowerCase();
+  if (raw === undefined || raw === "" || raw === "0" || raw === "false") return false;
+  if (raw === "1" || raw === "true") return true;
+  throw new Error(`Variável ${name} inválida: "${env[name]}" (esperado 1/true ou 0/false)`);
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -91,5 +103,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     ),
     rateLimitMax: parseIntEnv(env, "PIX_MOCK_RATE_LIMIT_MAX", 60, 100_000),
     rateLimitWindowMs: parseIntEnv(env, "PIX_MOCK_RATE_LIMIT_WINDOW_MS", 60_000, 3_600_000),
+    webhookAllowlist: parseWebhookAllowlist(env.PIX_MOCK_WEBHOOK_ALLOWLIST),
+    webhookStrictSsrf: parseBoolEnv(env, "PIX_MOCK_WEBHOOK_STRICT_SSRF"),
   };
 }
