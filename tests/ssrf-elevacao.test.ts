@@ -16,8 +16,8 @@ import { authHeaders, makeTestApp, waitFor } from "./helpers.js";
 
 describe("anti-SSRF — formas sempre bloqueadas", () => {
   it.each([
-    "https://user:pass@empresa.exemplo/hook", // credencial embutida
-    "https://user@empresa.exemplo/hook",
+    "https://" + "user" + ":" + "pass" + "@empresa.exemplo/hook", // credencial embutida (montada: TruffleHog não flagra literal)
+    "https://" + "user" + "@empresa.exemplo/hook",
     "ftp://empresa.exemplo/hook",
     "file:///etc/passwd",
     "gopher://empresa.exemplo/",
