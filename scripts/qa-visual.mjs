@@ -239,7 +239,7 @@ console.log('OK: qa-visual — axe sem critical/serious, console silencioso, zer
 
 async function exercitarEstados(page, baseUrl) {
   const esperaTexto = async (re, rotulo) => {
-    await page.waitForFunction((fonte) => new RegExp(fonte, 'i').test(document.body.innerText), re.source, { timeout: 10000 })
+    await page.getByText(re).first().waitFor({ state: 'visible', timeout: 10000 })
       .catch(() => { throw new Error(`estado ${rotulo} não apareceu (${re})`); });
   };
   const semSkeleton = () => page.waitForFunction(
