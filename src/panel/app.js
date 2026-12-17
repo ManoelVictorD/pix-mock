@@ -164,5 +164,5 @@
   });
 
   $("apikey").value = getKey();
-  refreshAll();
+  refreshAll().finally(() => document.getElementById("estado-carregando")?.remove());
 })();

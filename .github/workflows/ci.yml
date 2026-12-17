@@ -215,3 +215,34 @@ jobs:
           min-confidence: low
           advanced-security: 'false'
           annotations: 'true'
+
+  qa-visual:
+    name: QA visual (axe + console zero + screenshot 3 viewports)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24.24.0
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - name: Confirmar Chrome pré-instalado no runner
+        run: |
+          command -v google-chrome || command -v chromium || command -v chromium-browser || { echo "Chrome/Chromium não encontrado no runner"; exit 1; }
+      - name: QA visual (axe critical/serious, console zero, baseline 1440/768/390, estados)
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node scripts/qa-visual.mjs
+      - name: Publicar screenshots atuais em falha (revisão de baseline)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: qa-visual-actual
+          path: visual-actual/
+          if-no-files-found: ignore

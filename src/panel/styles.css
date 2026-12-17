@@ -1,0 +1,57 @@
+/* Design tokens do pix-mock (identidade própria: grafite/roxo/verde Pix,
+     nunca paleta Armadaine) — consumidos via var(--*) em todo o painel. */
+  :root {
+    --grafite:#17141f; --verde:#32bcad; --lilas:#b388ff; --bg:#100d17;
+    --card:#1e1a2b; --text:#f2eef8; --muted:#a79fc0; --danger:#ff6b6b;
+    --ok:#2fbf71; --borda:#322a4a; --borda-forte:#3d3557;
+    --font-sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+    --font-mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+    --espaco-1:8px; --espaco-2:12px; --espaco-3:16px; --espaco-4:24px;
+    --raio:12px; --raio-pequeno:8px;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:var(--font-sans); }
+  header { background:var(--grafite); border-bottom:2px solid var(--verde); padding:16px 24px; display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
+  header h1 { margin:0; font-size:20px; }
+  header h1 span { color:var(--verde); }
+  header p { margin:2px 0 0; color:var(--muted); font-size:13px; }
+  .keybox { display:flex; gap:8px; align-items:center; }
+  .keybox input { background:var(--grafite); border:1px solid var(--borda-forte); color:var(--text); border-radius:var(--raio-pequeno); padding:8px 10px; width:280px; font-family:var(--font-mono); }
+  main { max-width:1100px; margin:0 auto; padding:24px; display:grid; gap:24px; }
+  section { background:var(--card); border:1px solid var(--borda); border-radius:var(--raio); padding:20px; }
+  h2 { margin:0 0 12px; font-size:17px; }
+  label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
+  input[type=number], input[type=text], input[type=url] { width:100%; background:var(--grafite); border:1px solid var(--borda-forte); color:var(--text); border-radius:var(--raio-pequeno); padding:9px 10px; }
+  button { background:var(--verde); color:#06231f; border:0; border-radius:var(--raio-pequeno); padding:9px 16px; font-weight:700; cursor:pointer; margin-top:12px; }
+  button.ghost { background:transparent; color:var(--verde); border:1px solid var(--verde); }
+  button.warn { background:var(--lilas); color:#241243; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--borda); vertical-align:top; }
+  th { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  .pill { display:inline-block; padding:2px 9px; border-radius:999px; font-size:12px; font-weight:700; }
+  .pending { background:#2e2a45; color:#cfc6ec; } .paid { background:#0e3d2c; color:#7be3ae; }
+  .expired { background:#35224d; color:#d3b8ff; } .refunded { background:#3d1a2e; color:#ff9ec2; }
+  .partially_refunded { background:#3d2a1a; color:#ffc49e; }
+  .delivered { background:#0e3d2c; color:#7be3ae; } .dead { background:#4a1620; color:#ff9aa8; }
+  .mono { font-family:var(--font-mono); font-size:12px; word-break:break-all; }
+  .muted { color:var(--muted); font-size:13px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+  @media (max-width:800px){ .grid2{grid-template-columns:1fr;} .keybox input{width:180px;} }
+  .detail { background:var(--grafite); border:1px solid var(--borda); border-radius:var(--raio-pequeno); padding:14px; margin-top:12px; }
+  .detail img { max-width:220px; display:block; margin:10px 0; background:#fff; padding:8px; border-radius:var(--raio-pequeno); }
+  .rowbtns { display:flex; gap:8px; flex-wrap:wrap; }
+  .rowbtns button { margin-top:0; }
+  #msg { color:var(--lilas); font-size:13px; min-height:18px; }
+  .estado-carregando { display:grid; gap:10px; padding:18px; border:1px solid var(--borda); border-radius:var(--raio); background:var(--card); }
+  .estado-carregando p { margin:0; font-weight:600; }
+  .estado-carregando .skeleton { height:14px; border-radius:7px; background:rgba(167,159,192,.28); animation:estado-pulso 1.2s ease-in-out infinite; }
+  .estado-carregando .skeleton.curta { width:55%; }
+  @keyframes estado-pulso { 50% { opacity:.45; } }
+  @media (prefers-reduced-motion: reduce) { .estado-carregando .skeleton { animation:none; } }
+  .sem-margem { margin:0; }
+  .titulo-espacado { margin-top:20px; }
+  .tabela-rolavel { overflow-x:auto; margin-top:12px; }
+.fluxo{display:flex;flex-wrap:wrap;gap:var(--espaco-2);margin:0 0 var(--espaco-3)}
+.fluxo span{border:1px solid var(--borda);border-radius:999px;padding:6px 12px;color:var(--muted);font-size:13px}
+.fluxo strong{color:var(--verde)}

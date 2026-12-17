@@ -66,8 +66,7 @@ Implementadas nesta data; cada item tem teste automatizado ou evidência em
   distribuído.
 - **Security headers**: `src/securityHeaders.ts` (equivalente manual ao
   Helmet, sem nova dependência) — CSP restritiva (`default-src 'self'`,
-  `frame-ancestors 'none'`, `object-src 'none'`; `style-src` permite
-  `'unsafe-inline'` só porque o painel tem `<style>` inline),
+  `frame-ancestors 'none'`, `object-src 'none'`; `style-src 'self'` sem `'unsafe-inline'` — painel com folha externa `styles.css` de design tokens),
   HSTS, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
   `Referrer-Policy: no-referrer`. Verificado com `curl -I` no servidor local
   (headers em `/health` e em `/panel/`).

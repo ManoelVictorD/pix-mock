@@ -24,3 +24,4 @@ Thumbs.db
 # Testes
 coverage/
 .stryker-tmp/
+visual-actual/

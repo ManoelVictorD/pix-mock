@@ -1,0 +1,8 @@
+{
+  "serve": "src/panel",
+  "base": "/panel/",
+  "tools": ".",
+  "maxDiff": 0.08,
+  "mock": "pix-mock",
+  "estados": "pix-mock"
+}
