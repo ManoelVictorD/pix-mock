@@ -58,7 +58,12 @@
         const tdBtn = el("td"); tdBtn.append(btn); tr.append(tdBtn);
         tbody.append(tr);
       }
-    } catch (e) { /* mensagem já exibida */ }
+    } catch (e) {
+      // Sem chave/erro: a tabela não fica presa em "Carregando…" (auditoria 17/12).
+      const tbody = $("charges"); tbody.replaceChildren();
+      const td = el("td", "muted", "Informe a X-Api-Key para listar as cobranças."); td.colSpan = 5;
+      const tr = el("tr"); tr.append(td); tbody.append(tr);
+    }
   }
 
   async function loadEvents() {
