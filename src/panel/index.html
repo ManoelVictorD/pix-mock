@@ -12,11 +12,11 @@
     <h1>pix-mock <span>— painel</span></h1>
     <p>Mock local de Pix. Simulação — nenhum Pix real é processado aqui.</p>
   </div>
-  <div class="keybox">
+  <form class="keybox" id="keyform">
     <label for="apikey" class="sem-margem">X-Api-Key</label>
     <input id="apikey" type="password" placeholder="cole a chave gerada no boot" autocomplete="off">
-    <button id="savekey" class="ghost">Salvar</button>
-  </div>
+    <button id="savekey" class="ghost" type="submit">Salvar</button>
+  </form>
 </header>
 <main>
   <div class="estado-carregando" id="estado-carregando" role="status" aria-busy="true" aria-label="Carregando"><p>Carregando o painel…</p><div class="skeleton" aria-hidden="true"></div><div class="skeleton curta" aria-hidden="true"></div></div>

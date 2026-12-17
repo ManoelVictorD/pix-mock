@@ -143,7 +143,8 @@
 
   async function refreshAll() { await loadCharges(); await loadEvents(); }
 
-  $("savekey").addEventListener("click", () => {
+  $("keyform").addEventListener("submit", (ev) => {
+    ev.preventDefault();
     apiKey = $("apikey").value.trim();
     setMsg("Chave guardada só nesta aba (em memória).");
     refreshAll();
