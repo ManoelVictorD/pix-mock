@@ -26,6 +26,8 @@ jobs:
           node-version: '24.24.0'
           cache: npm
       - run: npm ci --ignore-scripts
+      - name: Rebuild nativo explicito (better-sqlite3)
+        run: npm rebuild better-sqlite3
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
@@ -45,6 +47,8 @@ jobs:
           node-version: '24.24.0'
           cache: npm
       - run: npm ci --ignore-scripts
+      - name: Rebuild nativo explicito (better-sqlite3)
+        run: npm rebuild better-sqlite3
       - run: npm audit --audit-level=high
 
   docker:
@@ -234,6 +238,8 @@ jobs:
           node-version: 24.24.0
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Rebuild nativo explicito (better-sqlite3)
+        run: npm rebuild better-sqlite3
       - run: npm run build
       - name: Confirmar Chrome pré-instalado no runner
         run: |
