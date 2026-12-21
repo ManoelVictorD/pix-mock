@@ -1,0 +1,17 @@
+# Exclusão cirúrgica do TruffleHog (baseline A42) — 21/12/2026.
+# O scan agendado de histórico completo (run 50792397437, schedule)
+# achou 3 URIs placeholder com userinfo (host de exemplo exemplo.com,
+# verified=0, unverified=3) em fixtures/documentação do teste
+# adversário anti-SSRF: docs/TESTE-ADVERSARIO.md (literal em 9ab393b,
+# fora do HEAD desde f274f73), tests/adversarial.test.ts (literal em
+# 5fad796, fora do HEAD desde f274f73) e tests/ssrf-elevacao.test.ts
+# (literal em f347c37, fora do HEAD desde ff2cca8). Não é segredo
+# real; reescrever o histórico público é decisão nomeada do Manoel,
+# nunca enfraquecer o detector.
+# Só estes três arquivos saem do TruffleHog; o Gitleaks segue cobrindo
+# o repositório inteiro (histórico completo, sem allowlist), e o HEAD
+# não tem mais o literal (montado em pedaços + regressão
+# tests/sem-uri-userinfo-literal.test.ts).
+docs/TESTE-ADVERSARIO\.md
+tests/adversarial\.test\.ts
+tests/ssrf-elevacao\.test\.ts

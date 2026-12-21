@@ -80,3 +80,21 @@ real. Literais URI com userinfo foram removidos do HEAD nesta correção
 enfraquecer o detector. O `unknown` residual é do **histórico** público:
 reescrever histórico é decisão nomeada do Manoel — não foi reescrito e
 A42 **não** é declarado conforme no schedule até essa decisão/verificação.
+
+Atualização 21/12/2026 (auditoria quíntupla, frente E3): o schedule de
+segunda (run `50792397437`, HEAD `1519644f`) reprovou de novo com
+**verified=0, unverified=3** — os mesmos placeholders históricos
+(`docs/TESTE-ADVERSARIO.md`, literal em `9ab393b`, fora do HEAD desde
+`f274f73`; `tests/adversarial.test.ts`, literal em `5fad796`, fora do
+HEAD desde `f274f73`; `tests/ssrf-elevacao.test.ts`, literal em
+`f347c37`, fora do HEAD desde `ff2cca8`; host de exemplo, nenhum
+segredo ativo). Correção no padrão da frota (docs-responde, 20/12):
+exclusão cirúrgica só desses três arquivos em
+`.trufflehog-exclude.txt` (`--exclude-paths`, `verified,unknown`
+segue bloqueante no restante, sem `--exclude-detectors`, sem
+continue-on-error), regressão nomeada
+`tests/sem-uri-userinfo-literal.test.ts` barrando o literal no HEAD e
+Gitleaks seguindo cobrindo o repositório inteiro sem allowlist.
+O residual continua sendo o histórico: apagá-lo exige reescrita de
+histórico público, decisão nomeada do Manoel; até lá o estado é a
+exclusão cirúrgica registrada, não conformidade por ressalva.
