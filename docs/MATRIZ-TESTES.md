@@ -47,8 +47,16 @@ nomeado com dono e prazo. Camada com GAP não é conformidade declarada.
 | Conformidade LGPD | evidência | THREAT-MODEL + minimização (B7/catálogo linha 29) |
 | Firmware/HIL | N/A | sem firmware/hardware |
 
+GAPs abertos nesta data: nenhum (resolucao ESP-14 2026-12-23, tabela vigente com evidencia e testes executando no CI).
+
+## Elevação 16/12/2026 (histórico superado)
+
 Elevação 16/12/2026: coverage com threshold (85/82/90/90), mutação Stryker no núcleo anti-SSRF (score medido 67,58 em 16/12/2026; break 65 ratchet), painel sem innerHTML, anti-SSRF completo (allowlist/estrito/fail-closed). GAPs restantes nomeados: E2E/UI, Pentest, Dispositivo, Responsivo, Migração/dados, i18n.
 
 ## Resolução ESP-14 QA — 2026-12-21 (ordem do Manoel: tudo integral)
 
 Linhas GAP fechadas nesta passada: 7 (3 com teste novo executando no CI, 3 com evidência real já existente citada na linha, 1 N/A justificado por superfície inexistente). Nenhuma linha virou evidência sem teste executando ou artefato/job citado.
+
+## Resolução ESP-14 2026-12-23
+
+Linhas GAP fechadas nesta passada: o histórico de 16/12/2026 acima, superado pela tabela vigente, sem linha em estado de lacuna. Evidência executável: `tests/esp14-qa.test.ts` (dispositivo, responsivo e i18n), `tests/adversarial.test.ts` (pentest), navegador real e console silencioso no CI (E2E/UI), N/A de migração justificado por superfície inexistente na própria linha, e o gate `tests/esp16-esp20-2026-12-23.test.ts` desta resolução, todos na suíte que o CI executa a cada push.

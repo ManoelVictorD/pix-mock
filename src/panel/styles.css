@@ -55,3 +55,34 @@
 .fluxo{display:flex;flex-wrap:wrap;gap:var(--espaco-2);margin:0 0 var(--espaco-3)}
 .fluxo span{border:1px solid var(--borda);border-radius:999px;padding:6px 12px;color:var(--muted);font-size:13px}
 .fluxo strong{color:var(--verde)}
+
+/* Cores forcadas (ESP-16, 2026-12-23): o botao de aviso, a pilula de estado e o carregamento nao dependem so da cor.
+   A paleta autoral sai e entram cores do sistema; estado e foco
+   nunca dependem so de cor ou sombra, e o ajuste de cor forcada
+   nunca e desligado. */
+@media (forced-colors: active) {
+  body { background: Canvas; color: CanvasText; }
+  a { color: LinkText; text-decoration: underline; }
+  button, [role="button"] { background: ButtonFace; color: ButtonText;
+    border: 1px solid ButtonText; box-shadow: none; }
+  button:disabled, [aria-disabled="true"] { color: GrayText;
+    border-color: GrayText; }
+  input, select, textarea { background: Field; color: FieldText;
+    border: 1px solid ButtonText; }
+  input[type="checkbox"], input[type="radio"], input[type="range"] {
+    accent-color: Highlight; }
+  :focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }
+  [aria-selected="true"], [aria-pressed="true"], [aria-current] {
+    outline: 2px solid Highlight; outline-offset: 1px; }
+  .skip-link { background: Canvas; color: LinkText;
+    border: 2px solid Highlight; }
+  ::selection { background: Highlight; color: HighlightText; }
+  mark { background: Highlight; color: HighlightText; }
+  button.warn { border: 2px dashed Highlight;
+    text-decoration: underline; }
+  .pill { border: 1px solid CanvasText; }
+  .estado-carregando { border: 1px dashed CanvasText; }
+  .estado-carregando .skeleton { background: GrayText;
+    border: 1px solid CanvasText; }
+  table, th, td { border-color: CanvasText; }
+}

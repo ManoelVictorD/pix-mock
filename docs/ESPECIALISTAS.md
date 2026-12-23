@@ -52,3 +52,6 @@ Referências pertinentes a toda interface do grupo: style-dictionary/style-dicti
 Específico deste repo: financeiro simulado: eventsourcing avaliado para eventos/webhooks; grype candidato ao artefato; lightweight-charts N/A sem série densa.
 
 Evidência: baselines 1440/768/390 olhadas, folha de contato do grupo (desktop+mobile) sem padrão repetido, qa-visual/axe/console-zero no CI e suíte do repo.
+
+
+- Operação e incidente (ESP-20): procedimento em `docs/RUNBOOK.md`, com sintomas, diagnóstico, mitigação, rollback e taxa de queima do orçamento de erro.
