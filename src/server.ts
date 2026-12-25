@@ -70,7 +70,7 @@ export function buildApp(options: BuildAppOptions = {}): BuiltApp {
         title: "pix-mock",
         version: "1.0.0",
         description:
-          "Mock local de Pix: cobrança, BR Code, webhook assinado com retry e DLQ. Simulação — pagamento real exige um PSP.",
+          "Mock local de Pix: cobrança, BR Code, webhook assinado com retry e DLQ. Simulação, pagamento real exige um PSP.",
       },
       servers: [{ url: `http://localhost:${config.port}`, description: "Local" }],
       components: {

@@ -32,7 +32,7 @@ export const CreateChargeSchema = z.object({
       message: "webhook_url deve usar http:// ou https://",
     })
     .refine((u) => !isBlockedWebhookUrl(u), {
-      message: "webhook_url aponta para endereço reservado (metadata/link-local) — bloqueado",
+      message: "webhook_url aponta para endereço reservado (metadata/link-local), bloqueado",
     })
     .max(2048, "webhook_url com no máximo 2048 caracteres")
     .optional(),

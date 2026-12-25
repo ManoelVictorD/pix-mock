@@ -108,7 +108,7 @@ export function simulatePay(
     deps.db.insertEvent(chargeId, "charge.expired", {});
     const expired = deps.db.getCharge(chargeId);
     if (expired) dispatchIfConfigured(deps, expired, "charge.expired");
-    throw ApiError.conflict(`Cobrança ${charge.id} vencida — não pode ser paga`);
+    throw ApiError.conflict(`Cobrança ${charge.id} vencida, não pode ser paga`);
   }
   const amount = amountCents ?? charge.amount_cents;
   if (amount > charge.amount_cents) {
