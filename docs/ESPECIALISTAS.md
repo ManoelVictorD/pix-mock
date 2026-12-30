@@ -59,3 +59,29 @@ Evidência: baselines 1440/768/390 olhadas, folha de contato do grupo (desktop+m
 ## ESP-01 Produto: passada de 27/12/2026
 
 Veredito ESP-01: PASSA nesta passada, amarrado ao HEAD base `e2ceccd8e0c9` (`e2ceccd8e0c95d68c70446173c8bf79a77dd8b13`) e ao commit filho direto desta passada, que contém este registro; o HEAD final publicado e o CI são conferidos no relatório do grupo G da passada de 27/12/2026 às 06:15. Aplicado em `docs/PRODUTO.md`, preservando tudo o que existia: feature toggles com ciclo de vida ou N/A nomeado justificado por superfície, árvore de oportunidade e solução com North Star sem telemetria afirmada, Kano com 10 itens, 2 em cada classe obrigatória, desempenho, atrativa, indiferente e reversa, CD3 com 5 candidatos ordenados com valores estimados próprios deste repo, pré-mortem com 5 causas com mitigação, sinal ou decisão e dono, mapeamento de suposições em desejabilidade, viabilidade e factibilidade com teste mais barato, mapa de impacto de Gojko Adzic com ator, impacto, entregável e suposição testável e teste de porta falsa com hipótese, limiar definido antes, registro do resultado e retirada do artefato. Nenhum número, usuário, métrica ou amostra inventado; hipótese registrada como hipótese. Vereditos existentes das demais disciplinas preservados sem alteração.
+
+## Passada de 2026-12-30, práticas novas ESP-08 a ESP-14 (A196)
+
+Base relida no remoto antes da edição: `69edafea5f03e0d63c1c5c33016352192346f226`. Produto em questão:
+mock local de Pix com cobrança, BR Code, webhook assinado, retry e DLQ. Vereditos desta passada, só destas sete práticas:
+
+| Prática | Veredito |
+| --- | --- |
+| ESP-08 | N/A |
+| ESP-09 | N/A |
+| ESP-10 | PASSA |
+| ESP-11 | PASSA |
+| ESP-12 | PASSA |
+| ESP-13 | PASSA |
+| ESP-14 | PASSA |
+
+O mock é serviço de verdade, auto-hospedado em Docker, e recebeu as duas práticas de serviço. O alerta de queima ganhou cálculo executável em scripts/taxa-de-queima.mjs: queima da janela longa e da curta precisam passar do limiar juntas, 14,4 em 1 h com 5 min e 6 em 6 h com 30 min chamam na hora, 1 em 3 dias com 6 h vira tarefa, sobre o orçamento de 0,5% já declarado, com precisão, cobertura, detecção e rearme registrados no SLO. A adulteração de método foi testada rota a rota: GET, PUT, PATCH e DELETE na simulação de pagamento, POST na leitura de cobrança, método inventado e sobrescrita por cabeçalho e por parâmetro são recusados sem mudar o estado da cobrança, conferido relendo a cobrança depois de cada tentativa. Os pares cruzam valor, nome do recebedor, cidade e txid na montagem do BR Code, com validação do payload e CRC em cada caso. Não há binário macOS entregue nem dispositivo associado ao mock, que é ferramenta de desenvolvimento em localhost. O dado pessoal possível é o que quem testa coloca em descrição e URL de webhook no SQLite local, e o sigilo após o encerramento do uso ficou operacional no PRIVACY.md.
+
+A análise de causa raiz ficou operacional no SECURITY.md, com registro
+semeado pela correção confirmada de 2026-12-25 e processo de padrão,
+busca de semelhante da mesma classe e atualização do processo. O teste
+novo desta passada roda na suíte do repositório e mede a cobertura de
+pares em vez de apenas afirmar que ela existe. Fonte das práticas:
+baseline A196, com Apple Developer Documentation, NCSC, Google SRE
+Workbook capítulo 5, OWASP WSTG-CONF-06, NIST SP 800-218 prática RV.3,
+LGPD artigo 47 e NIST SP 800-142.
