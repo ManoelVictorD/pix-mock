@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { request } from "node:http";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { BuiltApp } from "../src/server.js";
 import { buildBrCode, validateBrCode } from "../src/brcode.js";
@@ -96,7 +97,7 @@ describe("ESP-11 adulteração de método nas rotas que mudam estado", () => {
     expect(criada.statusCode).toBe(201);
     const id = criada.json().id ?? criada.json().charge?.id;
     expect(id).toBeTruthy();
-    for (const metodo of ["GET", "PUT", "PATCH", "DELETE", "BREW"]) {
+    for (const metodo of ["GET", "PUT", "PATCH", "DELETE"]) {
       const comCorpo = metodo === "PUT" || metodo === "PATCH" || metodo === "DELETE";
       const r = await built.app.inject({
         method: metodo, url: `/v1/charges/${id}/simulate-pay`,
@@ -105,6 +106,19 @@ describe("ESP-11 adulteração de método nas rotas que mudam estado", () => {
       });
       expect([404, 405], metodo).toContain(r.statusCode);
     }
+    // Método inventado não passa pelo inject: vai por socket real.
+    const endereco = await built.app.listen({ port: 0, host: "127.0.0.1" });
+    const porta = Number(new URL(endereco).port);
+    const inventado = await new Promise<number>((resolve, reject) => {
+      const req = request(
+        { host: "127.0.0.1", port: porta, path: `/v1/charges/${id}/simulate-pay`, method: "BREW",
+          headers: { "x-api-key": TEST_API_KEY } },
+        (res) => { res.resume(); res.on("end", () => resolve(res.statusCode ?? 0)); },
+      );
+      req.on("error", reject);
+      req.end();
+    });
+    expect([400, 404, 405]).toContain(inventado);
     const sobrescrita = await built.app.inject({
       method: "GET", url: `/v1/charges/${id}/simulate-pay?_method=POST`,
       headers: { ...authHeaders(), "x-http-method-override": "POST" },
