@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { BuiltApp } from "../src/server.js";
 import { buildBrCode, validateBrCode } from "../src/brcode.js";
-import { authHeaders, makeTestApp } from "./helpers.js";
+import { authHeaders, makeTestApp, TEST_API_KEY } from "./helpers.js";
 
 
 type CasoDePares<T extends Record<string, readonly unknown[]>> = {
@@ -97,9 +97,11 @@ describe("ESP-11 adulteração de método nas rotas que mudam estado", () => {
     const id = criada.json().id ?? criada.json().charge?.id;
     expect(id).toBeTruthy();
     for (const metodo of ["GET", "PUT", "PATCH", "DELETE", "BREW"]) {
+      const comCorpo = metodo === "PUT" || metodo === "PATCH" || metodo === "DELETE";
       const r = await built.app.inject({
-        method: metodo, url: `/v1/charges/${id}/simulate-pay`, headers: authHeaders(),
-        payload: metodo === "PUT" || metodo === "PATCH" ? {} : undefined,
+        method: metodo, url: `/v1/charges/${id}/simulate-pay`,
+        headers: comCorpo ? authHeaders() : { "x-api-key": TEST_API_KEY },
+        payload: comCorpo ? {} : undefined,
       });
       expect([404, 405], metodo).toContain(r.statusCode);
     }
