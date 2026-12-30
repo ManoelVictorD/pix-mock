@@ -99,6 +99,7 @@ describe("ESP-11 adulteração de método nas rotas que mudam estado", () => {
     for (const metodo of ["GET", "PUT", "PATCH", "DELETE", "BREW"]) {
       const r = await built.app.inject({
         method: metodo, url: `/v1/charges/${id}/simulate-pay`, headers: authHeaders(),
+        payload: metodo === "PUT" || metodo === "PATCH" ? {} : undefined,
       });
       expect([404, 405], metodo).toContain(r.statusCode);
     }
@@ -116,8 +117,9 @@ describe("ESP-11 adulteração de método nas rotas que mudam estado", () => {
       method: "GET", url: `/v1/charges/${id}`, headers: authHeaders(),
     });
     expect(relida.statusCode).toBe(200);
-    expect(JSON.stringify(relida.json())).not.toContain("paid");
-    expect(JSON.stringify(relida.json())).not.toContain("paga");
+    expect(relida.json().status).not.toBe("paid");
+    expect(relida.json().status).not.toBe("expired");
+    expect(relida.json().paid_at ?? null).toBeNull();
   });
 });
 
