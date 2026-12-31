@@ -25,3 +25,5 @@ Thumbs.db
 coverage/
 .stryker-tmp/
 visual-actual/
+.env.*
+!.env.example

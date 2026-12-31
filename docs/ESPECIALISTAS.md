@@ -85,3 +85,29 @@ pares em vez de apenas afirmar que ela existe. Fonte das práticas:
 baseline A196, com Apple Developer Documentation, NCSC, Google SRE
 Workbook capítulo 5, OWASP WSTG-CONF-06, NIST SP 800-218 prática RV.3,
 LGPD artigo 47 e NIST SP 800-142.
+
+## ESP-15 a ESP-21 (2026-12-31)
+
+Simulador de Pix bom é o que ninguém confunde com o banco e cuja
+falha de teste não some no log. A passada de hoje tratou as sete
+práticas com esse cuidado, porque erro engolido aqui vira integração
+aprovada contra um comportamento que nunca existiu.
+
+- ESP-15, N/A: o painel não mostra imagem de conteúdo; os únicos PNG
+  são baselines do teste visual, buscados em `src/panel/` e `tests/`.
+- ESP-16, PASSA: o título do painel deixou de ser genérico e passou a
+  nomear cobranças simuladas, eventos e webhooks em
+  `src/panel/index.html`, vista única sem dado de recebedor.
+- ESP-17, PASSA: o QA visual avisa pelo nome quando soltar as rotas
+  mockadas falha, e o cancelamento do corpo da resposta no dispatcher
+  ganhou justificativa no lugar; a rejeição tardia do lookup já era
+  explicada.
+- ESP-18, PASSA: `.env.example` completado com `HOST` e as variáveis
+  das ferramentas locais, sem valor real; `.gitignore` fechado para
+  variantes de `.env` com exceção do exemplo.
+- ESP-19, PASSA: dependency review em pull request, action por SHA e
+  severidade alta reprovando, conferido no `ci.yml`.
+- ESP-20, PASSA: `docs/SLO.md` só chama pessoa com exposição fora do
+  loopback ou confusão com Pix real, nunca por defeito de simulação.
+- ESP-21, N/A: o mock é determinístico por seed, sem modelo treinado
+  nem inferência; cenário e txid nascem de regra fixa em `src/`.

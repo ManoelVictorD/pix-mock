@@ -225,7 +225,7 @@ export class WebhookDispatcher {
         }
         // Corpo da resposta nunca é lido: cancelar libera o socket e
         // impede receiver lento de segurar a conexão (slow-loris).
-        await response.body?.cancel().catch(() => undefined);
+        await response.body?.cancel().catch(() => undefined); // ESP-17: cancelar e limpeza de socket; se o corpo ja fechou, o status ja foi lido e manda no desfecho
         if (response.status >= 300 && response.status < 400) {
           const location = response.headers.get("location");
           if (!location) {

@@ -262,7 +262,7 @@ async function exercitarEstados(page, baseUrl) {
     await esperaTexto(/Nenhuma movimentação ainda/, 'vazio');
     await page.goto(new URL('/produtos', baseUrl).toString(), { waitUntil: 'load' });
     await esperaTexto(/Nenhum produto encontrado/, 'vazio');
-    await page.unrouteAll({ behavior: 'wait' }).catch(() => {});
+    await page.unrouteAll({ behavior: 'wait' }).catch((e) => { console.warn(`qa-visual: unrouteAll falhou (${e.message.split('\n')[0]}); a rota seguinte sobrescreve o mock`); });
     await page.route('**/api/**', (route) => route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'E-mail ou senha incorretos.' }) }));
     await page.goto(new URL('/login', baseUrl).toString(), { waitUntil: 'load' });
     await page.fill('input[type="email"]', 'dono@exemplo.com');
@@ -366,7 +366,7 @@ async function exercitarEstados(page, baseUrl) {
     await page.goto(baseUrl, { waitUntil: 'load' });
     await esperaTexto(/RUÍDO NR-15/, 'carregando');
     await esperaTexto(/Nenhum evento ainda/, 'vazio');
-    await page.unrouteAll({ behavior: 'wait' }).catch(() => {});
+    await page.unrouteAll({ behavior: 'wait' }).catch((e) => { console.warn(`qa-visual: unrouteAll falhou (${e.message.split('\n')[0]}); a rota seguinte sobrescreve o mock`); });
     await page.route('**/api/**', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'falha simulada' }) }));
     await page.getByRole('button', { name: /Silenciar buzzer/ }).click();
     await esperaTexto(/Erro:/, 'erro');

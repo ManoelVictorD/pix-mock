@@ -51,3 +51,14 @@ de 5 min limita o atraso do chamado rápido a poucos minutos após a
 sonda de um minuto. Rearme: o alerta só fecha quando a janela curta
 volta abaixo do limiar, nunca por silêncio da sonda, e período sem sonda
 continua declarado não comprovado.
+
+## Quando chamar uma pessoa (ESP-20, 2026-12-31)
+
+Mock que acorda gente perdeu o sentido: este serviço só chama uma
+pessoa se estiver exposto fora do loopback sem a chave fixada, ou se
+alguém estiver usando o ambiente de simulação achando que é Pix de
+verdade, situações em que a ação imediata é fechar o acesso e avisar
+quem integrou. Webhook que não entregou, cenário que falhou e fila de
+retry cheia são o comportamento esperado de um simulador e ficam em
+log para o horário comercial, sem transformar defeito de teste em
+incidente de plantão.
